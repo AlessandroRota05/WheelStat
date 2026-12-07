@@ -10,6 +10,7 @@ namespace imu {
 namespace icm20948 {
 
 static uint8_t address;
+static const uint8_t ADDRESSES[] = {0x68, 0x69};
 static float   bias[3];
 
 constexpr float ACCEL_SCALE = 9.80665f / 4096.0f;                // +-8 G
@@ -36,7 +37,7 @@ static bool readGyroOnly(float gyro[3]) {
 
 static const char *detect() {
   bool found = false;
-  for (uint8_t at : {0x68, 0x69}) {
+  for (uint8_t at : ADDRESSES) {
     address = at;
     i2c::writeRegister(at, 0x7F, 0x00);   // bank 0, where WHO_AM_I lives
     if (i2c::readRegister(at, 0x00) == 0xEA) { found = true; break; }

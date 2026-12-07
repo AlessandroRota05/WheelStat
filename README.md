@@ -1,8 +1,8 @@
 # WheelStat
 
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
-![Platform](https://img.shields.io/badge/platform-ESP32-orange.svg)
-![Firmware](https://img.shields.io/badge/firmware-v12.0-green.svg)
+![Platform](https://img.shields.io/badge/platform-ESP32%20%7C%20Pico%20W-orange.svg)
+![Firmware](https://img.shields.io/badge/firmware-v12.1-green.svg)
 
 **[🇮🇹 Italiano](#italiano) · [🇬🇧 English](#english)**
 
@@ -15,7 +15,7 @@
 <a id="italiano"></a>
 ## 🇮🇹 Italiano
 
-**Telemetria per moto su ESP32.** Misura piega, impennata, forze G, velocità e tempi sul giro; li mostra su un piccolo OLED e su un sito che l'ESP32 serve da solo al telefono, senza internet e senza app.
+**Telemetria per moto su ESP32 o Raspberry Pi Pico W.** Misura piega, impennata, forze G, velocità e tempi sul giro; li mostra su un piccolo OLED e su un sito che l'ESP32 serve da solo al telefono, senza internet e senza app.
 
 [Cosa fa](#it-cosa) · [Cosa serve](#it-hardware) · [Avvio rapido](#it-avvio) · [Orientamento dell'IMU](#it-orientamento) · [Display](#it-oled) · [Sito](#it-web) · [Giri e tracciati](#it-giri) · [Misure](#it-misure) · [Dati](#it-file) · [Altre schede e componenti](#it-driver) · [Sviluppo](#it-sviluppo) · [Sicurezza](#it-sicurezza)
 
@@ -233,7 +233,7 @@ Lap_1,94.20*
 <a id="it-driver"></a>
 ### Altre schede e componenti
 
-Il firmware gira su tutta la famiglia ESP32: la piedinatura segue la scheda selezionata nell'IDE.
+Il firmware gira su tutta la famiglia ESP32 e sui Raspberry Pi Pico W e Pico 2 W: la piedinatura segue la scheda selezionata nell'IDE.
 
 | Chip | SU/GIÙ/OK/LOG | DHT | SDA/SCL | GPS RX/TX | Flash usata |
 |---|---|---|---|---|---|
@@ -241,8 +241,10 @@ Il firmware gira su tutta la famiglia ESP32: la piedinatura segue la scheda sele
 | **ESP32-S3** 🔧 | 5 / 6 / 7 / 15 | 4 | 8 / 9 | 18 / 17 | 87 % |
 | **ESP32-S2** 🔧 | 5 / 6 / 7 / 15 | 4 | 8 / 9 | 18 / 17 | 84 % |
 | **ESP32-C3** 🔧 | 3 / 4 / 5 / 6 | 10 | 8 / 9 | 0 / 1 | 96 % |
+| **Pico W / Pico 2 W** 🔧 | GP10 / 11 / 12 / 13 | GP15 | GP4 / GP5 | GP9 / GP8 | 54 % / 26 % |
 
-I componenti si **riconoscono da soli all'accensione**: monti quello che hai e la schermata d'avvio dice cosa ha trovato.
+**Sul Pico W / Pico 2 W** serve il core **arduino-pico** (Gestore schede, dopo aver aggiunto `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json` agli URL aggiuntivi). In *Strumenti → Flash Size* scegli una divisione con spazio per i file: **2MB (Sketch: 1MB, FS: 1MB)** sul Pico W, **4MB (Sketch: 2MB, FS: 2MB)** sul Pico 2 W; senza, non c'è dove salvare le sessioni. Tutto funziona come sull'ESP32 tranne il QR del WiFi (manca il generatore) e la microSD resta opzionale. Dettagli: [docs/HARDWARE.md](docs/HARDWARE.md#microcontrollore-quale-scheda).
+ componenti si **riconoscono da soli all'accensione**: monti quello che hai e la schermata d'avvio dice cosa ha trovato.
 
 | Categoria | Componenti | Da impostare |
 |---|---|---|
@@ -287,7 +289,7 @@ Il rischio grip è indicativo e non sostituisce la tua valutazione di asfalto e 
 <a id="english"></a>
 ## 🇬🇧 English
 
-**Motorcycle telemetry on an ESP32.** It measures lean, wheelies, G-forces, speed and lap times, and shows them on a small OLED and on a website the ESP32 serves to your phone by itself: no internet, no app.
+**Motorcycle telemetry on an ESP32 or a Raspberry Pi Pico W.** It measures lean, wheelies, G-forces, speed and lap times, and shows them on a small OLED and on a website the ESP32 serves to your phone by itself: no internet, no app.
 
 [What it does](#en-what) · [What you need](#en-hardware) · [Quick start](#en-start) · [IMU orientation](#en-orientation) · [Display](#en-oled) · [Website](#en-web) · [Laps and tracks](#en-laps) · [Measurements](#en-measures) · [Data](#en-files) · [Other boards and components](#en-drivers) · [Development](#en-dev) · [Safety](#en-safety)
 
@@ -505,7 +507,7 @@ Lap_1,94.20*
 <a id="en-drivers"></a>
 ### Other boards and components
 
-The firmware runs on the whole ESP32 family: the pinout follows the board selected in the IDE.
+The firmware runs on the whole ESP32 family and on the Raspberry Pi Pico W and Pico 2 W: the pinout follows the board selected in the IDE.
 
 | Chip | UP/DOWN/OK/LOG | DHT | SDA/SCL | GPS RX/TX | Flash used |
 |---|---|---|---|---|---|
@@ -513,8 +515,10 @@ The firmware runs on the whole ESP32 family: the pinout follows the board select
 | **ESP32-S3** 🔧 | 5 / 6 / 7 / 15 | 4 | 8 / 9 | 18 / 17 | 87 % |
 | **ESP32-S2** 🔧 | 5 / 6 / 7 / 15 | 4 | 8 / 9 | 18 / 17 | 84 % |
 | **ESP32-C3** 🔧 | 3 / 4 / 5 / 6 | 10 | 8 / 9 | 0 / 1 | 96 % |
+| **Pico W / Pico 2 W** 🔧 | GP10 / 11 / 12 / 13 | GP15 | GP4 / GP5 | GP9 / GP8 | 54 % / 26 % |
 
-Components are **recognised by themselves at power-up**: fit what you have and the boot screen says what it found.
+**On the Pico W / Pico 2 W** you need the **arduino-pico** core (Boards Manager, after adding `https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json` to the additional URLs). In *Tools → Flash Size* pick a split with room for files: **2MB (Sketch: 1MB, FS: 1MB)** on the Pico W, **4MB (Sketch: 2MB, FS: 2MB)** on the Pico 2 W; without it there is nowhere to save sessions. Everything works as on the ESP32 except the WiFi QR code (no encoder), and the microSD stays optional. Details: [docs/en/HARDWARE.md](docs/en/HARDWARE.md#microcontroller-which-board).
+ are **recognised by themselves at power-up**: fit what you have and the boot screen says what it found.
 
 | Category | Components | To set |
 |---|---|---|

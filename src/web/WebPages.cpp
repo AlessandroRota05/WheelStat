@@ -41,7 +41,7 @@ void handleSessions() {
   const int entryCount = sessions::list(entries);
 
   int found = 0;
-  File root = storage::sessions().open("/");
+  File root = storage::sessions().open("/", FILE_READ);
   if (root) {
     for (File file = root.openNextFile(); file; file = root.openNextFile()) {
       const char *name = file.name();  // with or without "/" depending on the core

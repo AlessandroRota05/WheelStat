@@ -1,6 +1,6 @@
 #include "App.h"
 
-#include <Wire.h>
+#include "platform/Platform.h"
 
 #include "../Config.h"
 #include "Buttons.h"
@@ -141,8 +141,7 @@ void setup() {
   power::begin();
 
   // I2C bus shared by OLED, IMU and (if I2C) the weather sensor.
-  Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL);
-  Wire.setClock(I2C_CLOCK_HZ);
+  platform::i2cBegin();
 
   runBootSteps();
 

@@ -95,7 +95,7 @@ int list(const Entry *&entries) {
   entries = listed;
   int count = 0;
 
-  File root = storage::sessions().open("/");
+  File root = storage::sessions().open("/", FILE_READ);
   if (!root) return 0;
 
   File file = root.openNextFile();

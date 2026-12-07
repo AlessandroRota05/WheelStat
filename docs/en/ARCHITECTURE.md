@@ -21,6 +21,7 @@ WheelStat/
     Recorder, Sessions, SessionFormat    writing and reading sessions
     Storage, Buttons, Util, Version
     Power              the bike's 12 V: closes the session when the key is turned (optional)
+    platform/          what differs between microcontroller families: ESP32, Pico W / Pico 2 W
     core/              logic without Arduino, tested on a PC
     drivers/           the components, recognised at boot: weather/, imu/, gps/ (DRIVERS.md)
     ui/                OLED pages

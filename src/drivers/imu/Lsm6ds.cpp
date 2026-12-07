@@ -11,6 +11,7 @@ namespace imu {
 namespace lsm6ds {
 
 static uint8_t address;
+static const uint8_t ADDRESSES[] = {0x6A, 0x6B};
 static float   bias[3];
 
 constexpr float ACCEL_SCALE = 0.000244f * 9.80665f;            // 0.244 mg per count at +-8 G
@@ -45,7 +46,7 @@ static bool readGyroOnly(float gyro[3]) {
 
 static const char *detect() {
   const char *found = nullptr;
-  for (uint8_t at : {0x6A, 0x6B}) {
+  for (uint8_t at : ADDRESSES) {
     found = modelName(i2c::readRegister(at, 0x0F));
     if (found) { address = at; break; }
   }

@@ -24,6 +24,7 @@ namespace imu {
 namespace bno08x_chip {
 
 static Adafruit_BNO08x bno08x(-1);
+static const uint8_t ADDRESSES[] = {0x4A, 0x4B};
 static float   accel[3], gyro[3];
 static bool    haveAccel = false, haveGyro = false;
 static uint8_t accuracy = 0;
@@ -37,7 +38,7 @@ static void enableReports() {
 
 static const char *detect() {
   bool found = false;
-  for (uint8_t at : {0x4A, 0x4B})
+  for (uint8_t at : ADDRESSES)
     if (i2c::present(at) && bno08x.begin_I2C(at)) { found = true; break; }
   if (!found) return nullptr;
   enableReports();

@@ -39,7 +39,7 @@ foreach ($lang in "it", "en") {
   New-Item -ItemType Directory -Force $frames | Out-Null
 
   $exe = Join-Path $work "preview_$lang.exe"
-  & g++ -std=gnu++17 -O1 -w "-DLANG_$($lang.ToUpper())" -DARDUINO=100 -DCONFIG_IDF_TARGET_ESP32 `
+  & g++ -std=gnu++17 -O1 -w "-DLANG_$($lang.ToUpper())" -DARDUINO=100 -DARDUINO_ARCH_ESP32 -DCONFIG_IDF_TARGET_ESP32 `
     "-I$here\shim" "-I$repo" "-I$GfxLibrary" @sources -o $exe
   if ($LASTEXITCODE -ne 0) { throw "build failed ($lang)" }
 

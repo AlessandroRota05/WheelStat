@@ -4,6 +4,7 @@
 #include <Wire.h>
 
 #include "I2cBus.h"
+#include "../platform/Platform.h"
 
 // Same constructors for all four controllers (luck of the two libraries).
 // On I2C the last -1 means "no reset pin".
@@ -19,7 +20,7 @@ bool displayBegin() {
 #ifdef DISPLAY_SPI
   // SPI has no acknowledge: there is no asking whether the panel is there,
   // so it is taken as present. The bus is shared with the microSD.
-  SPI.begin(PIN_SPI_SCK, PIN_SPI_MISO, PIN_SPI_MOSI);
+  platform::spiBegin();
   #if defined(DISPLAY_SSD1306) || defined(DISPLAY_SSD1309)
     return display.begin(SSD1306_SWITCHCAPVCC);
   #else

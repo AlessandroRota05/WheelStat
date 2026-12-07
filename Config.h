@@ -170,10 +170,35 @@
   constexpr int8_t  PIN_OLED_DC  = 32;
   constexpr int8_t  PIN_OLED_RST = 33;   // -1: tied to the board's reset
 
+#elif defined(ARDUINO_ARCH_RP2040)
+  // Raspberry Pi Pico W (RP2040) and Pico 2 W (RP2350), same pinout, on the
+  // arduino-pico core. GPn numbers, not the board's physical pin numbers.
+  // GP23, 24, 25 and 29 belong to the WiFi chip: never use them. Each
+  // peripheral can only use certain pins (see the Pico pinout): the ones
+  // below are I2C0, UART1 and SPI0.
+  constexpr uint8_t PIN_BTN_UP   = 10;
+  constexpr uint8_t PIN_BTN_DOWN = 11;
+  constexpr uint8_t PIN_BTN_OK   = 12;
+  constexpr uint8_t PIN_BTN_LOG  = 13;
+  constexpr uint8_t PIN_DHT      = 15;
+  constexpr uint8_t PIN_I2C_SDA  = 4;
+  constexpr uint8_t PIN_I2C_SCL  = 5;
+  constexpr uint8_t PIN_GPS_RX   = 9;    // UART1 (Serial2): the module's TX goes here
+  constexpr uint8_t PIN_GPS_TX   = 8;
+
+  // SPI bus (SPI0), shared by the microSD and an SPI display (DISPLAY_SPI).
+  constexpr uint8_t PIN_SPI_SCK  = 18;
+  constexpr uint8_t PIN_SPI_MISO = 16;
+  constexpr uint8_t PIN_SPI_MOSI = 19;
+  constexpr uint8_t PIN_SD_CS    = 17;
+  constexpr int8_t  PIN_OLED_CS  = 20;
+  constexpr int8_t  PIN_OLED_DC  = 21;
+  constexpr int8_t  PIN_OLED_RST = 22;   // -1: tied to the board's reset
+
 #else
-  // No silent fallback to the classic pinout: on an unlisted chip it would
+  // No silent fallback to another pinout: on an unlisted chip it would
   // boot and read sensors that were never connected.
-  #error "Unsupported board. Use a classic ESP32, S2, S3 or C3, or add its pin block in Config.h by copying the closest one. See docs/HARDWARE.md."
+  #error "Unsupported board. Use an ESP32 (classic, S2, S3, C3) or a Pico W / Pico 2 W, or add its pin block in Config.h by copying the closest one. See docs/HARDWARE.md."
 #endif
 
 // ===========================================================================
@@ -209,6 +234,7 @@ constexpr uint8_t FONT_CHAR_WIDTH = 6;
 //
 // It must be an ADC1 pin: ADC2 stops working while the WiFi is on.
 // Classic ESP32: 32-39. S3/S2: 1-10. C3: 0-4 (check against your pinout).
+// Pico W / Pico 2 W: 26-28, the only analog pins.
 // #define POWER_SENSE_PIN 34
 constexpr float POWER_SENSE_DIVIDER = (100.0f + 22.0f) / 22.0f;  // (R1 + R2) / R2, in kOhm
 constexpr float POWER_OFF_VOLTS     = 6.0f;  // below this the key is off; cranking stays above

@@ -29,7 +29,7 @@ Which components work, how the firmware recognises them, and what to check on th
 
 ---
 
-## Microcontroller: which ESP32
+## Microcontroller: which board
 
 The firmware runs on the whole family. What changes is the **GPIO numbers**: on the S3 and the C3, pins 22, 25 and 27 of the DevKit V1 do not exist at all, and the C3 has two UARTs instead of three. So `Config.h` has four pinouts, picked by the preprocessor through the core's `CONFIG_IDF_TARGET_*` macros: selecting the board in the IDE is enough.
 
@@ -39,6 +39,7 @@ The firmware runs on the whole family. What changes is the **GPIO numbers**: on 
 | **ESP32-S3** | 🔧 | 5 / 6 / 7 / 15 | 4 | 8 / 9 | 18 / 17 | 12 / 13 / 11, 10 | ~87 % (v11.1) |
 | **ESP32-S2** | 🔧 | 5 / 6 / 7 / 15 | 4 | 8 / 9 | 18 / 17 | 12 / 13 / 11, 10 | ~84 % (v11.1) |
 | **ESP32-C3** | 🔧 | 3 / 4 / 5 / 6 | 10 | 8 / 9 | 0 / 1 | - (no microSD) | 1267021 B (**96 %**) |
+| **Raspberry Pi Pico W / Pico 2 W** | 🔧 | GP10 / 11 / 12 / 13 | GP15 | GP4 / GP5 | GP9 / GP8 | GP18 / 16 / 19, GP17 | 564968 B (54 %) / 556660 B (26 %) |
 
 The 🔧 pinouts compile and respect the chip's constraints, but **none has ever been wired**: before soldering, compare them with your board's silkscreen.
 
@@ -55,7 +56,18 @@ Two traps:
 - **C3 and S2 have only two UARTs** and number 0 belongs to the serial monitor: the GPS gets number 1 (`GPS_UART_NUM`). Writing 2 there gives no compile error, it gives a silent serial port, meaning a GPS that shows as missing for no apparent reason.
 - **On the classic ESP32, GPIO 34-39 are input only with no internal pull-up:** useless for the buttons as they are wired. It is the easy mistake when looking for free pins on a 38-pin board.
 
-For a board not listed, copy the closest block in `Config.h`.
+### Raspberry Pi Pico W and Pico 2 W
+
+They run on Earle Philhower's **arduino-pico** core, which has the same WiFi, WebServer, DNSServer and LittleFS libraries as the ESP32: the differences all live in `src/platform/PlatformRp2040.cpp`.
+
+- **Flash Size**: pick a split with room for files (*Tools → Flash Size*): **2MB (Sketch: 1MB, FS: 1MB)** on the Pico W, **4MB (Sketch: 2MB, FS: 2MB)** on the Pico 2 W. The default has none, and without a filesystem there is nowhere to save sessions, tracks and settings (the MEM row at boot gets a cross).
+- **Update over WiFi**: the file uploaded from the website is written into the filesystem's free space and copied over the program at restart. So it needs free space at least the size of the firmware (about 570 KB): on a Pico W with 1 MB of filesystem nearly full of sessions the update will not start; delete a few. The file to upload is the `.bin` (*Sketch → Export Compiled Binary*), not the `.uf2`.
+- **WiFi QR code**: not there, the core has no QR encoder. Page 10 does not appear; name and password stay on the WiFi page.
+- **Pins**: use the GP numbers, not the board's physical ones. GP23, 24, 25 and 29 belong to the WiFi chip: never use them. Each peripheral has its own possible pins (I2C0 on GP4/5, UART1 on GP8/9, SPI0 on GP16-19).
+- **Bike voltage** (`POWER_SENSE_PIN`): only GP26, 27 or 28, the only analog pins. The ADC has no factory calibration: a few percent of error, enough to tell 14 V from 0.
+- The **Pico 2 W** (RP2350) has twice the RAM and more speed: the better choice of the two.
+
+For a board not listed, copy the closest block in `Config.h`; another microcontroller family with WiFi also needs a file in `src/platform/`.
 
 ---
 
@@ -248,8 +260,9 @@ Changing IMU in the same box means redoing the four orientation checks: the BNO0
 |---|---|
 | **Flash under 4 MB** | The WiFi update uses the two application slots of the default partition scheme. |
 | **Displays other than monochrome 128×64** | The page layout is hand-drawn for 128×64. |
-| **Microcontrollers outside the Espressif family** | The constraint is the **WiFi**: native `WiFi.h` + `WebServer.h` + LittleFS exist only there. STM32 needs external WiFi hardware, classic Arduino lacks the RAM for the web server. |
-| **ESP8266** | It has WiFi, but different APIs and only one full UART, already taken by the serial monitor: a port, not a configuration change. |
+| **Microcontrollers without WiFi** (STM32, Teensy, classic Arduinos) | The constraint is the **WiFi** to serve the website, and the RAM to serve it while recording. |
+| **ESP8266** | It has WiFi, but 80 KB of RAM, about nine usable pins and only one full UART, which would have to serve both the GPS and the serial monitor: something would have to go. |
+| **Arduino UNO R4 WiFi** | 32 KB of RAM are not enough for the display's two frames, the website and the log together. |
 
 ---
 

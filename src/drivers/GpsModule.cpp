@@ -2,11 +2,9 @@
 
 #include "../../Config.h"
 #include "../core/GpsCommands.h"
+#include "../platform/Platform.h"
 #include "gps/GpsLink.h"
 
-// Which UART depends on the chip: the C3 and S2 have two instead of three,
-// and 0 is always taken by the serial monitor.
-HardwareSerial gpsSerial(GPS_UART_NUM);
 
 namespace gpsModule {
 
@@ -18,12 +16,12 @@ static uint8_t     rateHz = 1;
 // ===========================================================================
 
 void open(uint32_t baud) {
-  gpsSerial.begin(baud, SERIAL_8N1, PIN_GPS_RX, PIN_GPS_TX);
+  platform::gpsOpen(baud);
   drain();
 }
 
 void drain() {
-  while (gpsSerial.available()) gpsSerial.read();
+  while (platform::gpsPort().available()) platform::gpsPort().read();
 }
 
 // Opening the UART proves nothing: it opens without errors even into thin
@@ -36,8 +34,8 @@ bool listenForNmea(uint32_t timeoutMs) {
   uint32_t start = millis();
   bool dollar = false;
   while (millis() - start < timeoutMs) {
-    while (gpsSerial.available() > 0) {
-      char c = gpsSerial.read();
+    while (platform::gpsPort().available() > 0) {
+      char c = platform::gpsPort().read();
       if (dollar && c == 'G') return true;
       dollar = (c == '$');
     }
@@ -49,14 +47,14 @@ bool listenForNmea(uint32_t timeoutMs) {
 void sendNmea(const char *body) {
   char sentence[80];
   size_t n = core::nmeaSentence(body, sentence, sizeof(sentence));
-  if (n) gpsSerial.write((const uint8_t *)sentence, n);
+  if (n) platform::gpsPort().write((const uint8_t *)sentence, n);
   delay(30);   // let the module digest it before the next one
 }
 
 void sendUbx(uint8_t msgClass, uint8_t msgId, const uint8_t *payload, uint16_t length) {
   uint8_t frame[64];
   size_t n = core::ubxFrame(msgClass, msgId, payload, length, frame, sizeof(frame));
-  if (n) gpsSerial.write(frame, n);
+  if (n) platform::gpsPort().write(frame, n);
 }
 
 // The next complete UBX message, whatever it is. A small state machine
@@ -72,8 +70,8 @@ static int nextUbx(uint8_t &msgClass, uint8_t &msgId, uint8_t *payload, uint16_t
   uint8_t ckA = 0, ckB = 0;
 
   while (millis() - start < timeoutMs) {
-    if (!gpsSerial.available()) { delay(1); continue; }
-    uint8_t b = gpsSerial.read();
+    if (!platform::gpsPort().available()) { delay(1); continue; }
+    uint8_t b = platform::gpsPort().read();
     switch (state) {
       case 0: state = (b == 0xB5) ? 1 : 0; break;
       case 1: state = (b == 0x62) ? 2 : 0; break;
@@ -134,10 +132,10 @@ int waitAck(uint8_t msgClass, uint8_t msgId, uint32_t timeoutMs) {
 
 bool followBaud(uint32_t baud, uint32_t previous) {
   delay(100);   // the module finishes sending at the old speed
-  gpsSerial.updateBaudRate(baud);
+  platform::gpsChangeBaud(baud);
   drain();
   if (listenForNmea(1500)) return true;
-  gpsSerial.updateBaudRate(previous);
+  platform::gpsChangeBaud(previous);
   drain();
   return false;
 }
@@ -156,8 +154,8 @@ static uint8_t measureRate() {
   uint32_t start = millis();
   drain();
   while (millis() - start < WINDOW_MS) {
-    if (!gpsSerial.available()) { delay(1); continue; }
-    char c = gpsSerial.read();
+    if (!platform::gpsPort().available()) { delay(1); continue; }
+    char c = platform::gpsPort().read();
     if (c == '$') { inHeader = true; matched = 0; continue; }
     if (!inHeader) continue;
     // "$GNRMC," : skip the two talker letters, then match "RMC,"

@@ -13,6 +13,7 @@ namespace imu {
 namespace mpu6050 {
 
 static uint8_t address;
+static const uint8_t ADDRESSES[] = {0x68, 0x69};
 static float   bias[3];
 
 constexpr float ACCEL_SCALE = 9.80665f / 4096.0f;                // m/s^2 per count at +-8 G
@@ -49,7 +50,7 @@ static bool readGyroOnly(float gyro[3]) {
 
 static const char *detect() {
   const char *found = nullptr;
-  for (uint8_t at : {0x68, 0x69}) {
+  for (uint8_t at : ADDRESSES) {
     found = modelName(i2c::readRegister(at, 0x75));
     if (found) { address = at; break; }
   }

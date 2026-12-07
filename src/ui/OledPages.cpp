@@ -19,7 +19,10 @@
 #include "../web/Web.h"
 #include "OledDraw.h"
 
+#include "../platform/Platform.h"
+#if PLATFORM_HAS_QR
 #include <qrcode.h>
+#endif
 
 namespace oled {
 
@@ -454,6 +457,7 @@ static void drawWiFi() {
   }
 }
 
+#if PLATFORM_HAS_QR
 // ===========================================================================
 // WiFi QR code
 // ===========================================================================
@@ -549,16 +553,22 @@ static void drawWiFiQr() {
   display.setCursor(TEXT_X, 56);
   display.print(name);
 }
+#endif  // PLATFORM_HAS_QR
+
+// The QR page exists while the WiFi is on, on chips that can draw it.
+static bool qrPageAvailable() { return PLATFORM_HAS_QR && web::isActive(); }
 
 void composePage() {
   display.clearDisplay();
 
   // The QR page belongs to the WiFi: once that is off, it is gone.
-  if (page == Page::WiFiQr && !web::isActive()) page = Page::WiFi;
+  if (page == Page::WiFiQr && !qrPageAvailable()) page = Page::WiFi;
+#if PLATFORM_HAS_QR
   if (page == Page::WiFiQr) {
     drawWiFiQr();
     return;
   }
+#endif
 
   drawStatusBar();
   switch (page) {
@@ -660,7 +670,7 @@ void changePage(int direction) {
     page = (Page)(((int)page + PAGE_COUNT + (direction > 0 ? 1 : -1)) % PAGE_COUNT);
   };
   step();
-  if (page == Page::WiFiQr && !web::isActive()) step();  // only there with the WiFi on
+  if (page == Page::WiFiQr && !qrPageAvailable()) step();  // only there with the WiFi on
 
   if (available()) slideTo(direction, from != Page::WiFiQr && page != Page::WiFiQr);
 }

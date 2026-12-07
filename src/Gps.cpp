@@ -6,6 +6,7 @@
 #include "Tuning.h"
 #include "core/GpsClock.h"
 #include "drivers/GpsModule.h"
+#include "platform/Platform.h"
 
 namespace gps {
 
@@ -16,9 +17,8 @@ static core::GpsClock fixClock;
 // While a web page is being served the loop does not come back here for a
 // good fraction of a second. The reports of that time must still be there
 // afterwards, each with the receiver's own timestamp: lap times are made of
-// them. The default buffer holds barely one; at 10 Hz and 115200 baud
-// this one holds well over a second.
-constexpr size_t UART_RX_BUFFER = 2048;
+// them. That is why the platform opens the port with a 2 KB receive buffer
+// (the default holds barely one report): well over a second at 10 Hz.
 
 // Measured at boot from the rate the module really reached.
 static uint32_t fixTimeoutMs = 3000;
@@ -39,7 +39,6 @@ constexpr uint32_t COURSE_MAX_AGE_MS = 2000;
 
 // Speed, family and rate are all found by the driver (see GpsModule.h).
 bool begin() {
-  gpsSerial.setRxBufferSize(UART_RX_BUFFER);  // only takes effect before the UART opens
   delay(200);  // the module must finish its own boot before taking commands
   current.modulePresent = gpsModule::begin();
   fixTimeoutMs = gpsModule::fixTimeoutMs();
@@ -95,11 +94,11 @@ static void collectReport() {
 }
 
 void update() {
-  while (gpsSerial.available() > 0) {
+  while (platform::gpsPort().available() > 0) {
     // A module talking now is present even if it was silent at boot (slow
     // power-up, or plugged in later). Only ever corrects false negatives.
     current.modulePresent = true;
-    if (parser.encode(gpsSerial.read())) collectReport();
+    if (parser.encode(platform::gpsPort().read())) collectReport();
   }
 
   // A fix only counts if recent: age() keeps growing until a new valid

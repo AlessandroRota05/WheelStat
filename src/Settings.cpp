@@ -1,6 +1,6 @@
 #include "Settings.h"
 
-#include <esp_random.h>
+#include "platform/Platform.h"
 
 #include "../Config.h"
 #include "Storage.h"
@@ -51,7 +51,7 @@ const char *wifiName() { return current.wifiName; }
 
 const char *wifiPassword() {
   if (current.wifiPassword[0] == '\0') {
-    core::generatePassword(current.wifiPassword, GENERATED_PASSWORD_LENGTH, esp_random);
+    core::generatePassword(current.wifiPassword, GENERATED_PASSWORD_LENGTH, platform::randomWord);
     store();
     Serial.println(F("Access point password generated."));
   }

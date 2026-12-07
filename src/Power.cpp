@@ -1,6 +1,7 @@
 #include "Power.h"
 
 #include "../Config.h"
+#include "platform/Platform.h"
 
 namespace power {
 
@@ -23,9 +24,8 @@ static bool    off       = false;
 static uint32_t lastRead = 0;
 
 void begin() {
-  // 11 dB: the full 0-3.1 V range, which the divider maps up to ~17 V.
-  analogSetPinAttenuation(POWER_SENSE_PIN, ADC_11db);
-  lastVolts = analogReadMilliVolts(POWER_SENSE_PIN) / 1000.0f * POWER_SENSE_DIVIDER;
+  platform::adcBegin(POWER_SENSE_PIN);
+  lastVolts = platform::pinVolts(POWER_SENSE_PIN) * POWER_SENSE_DIVIDER;
 }
 
 bool sensing() { return true; }
@@ -35,9 +35,7 @@ bool keyTurnedOff() {
   if (now - lastRead < READ_INTERVAL_MS) return false;
   lastRead = now;
 
-  // analogReadMilliVolts() applies the chip's factory calibration: the raw
-  // reading of the ESP32 ADC can be off by 10% or more.
-  lastVolts = analogReadMilliVolts(POWER_SENSE_PIN) / 1000.0f * POWER_SENSE_DIVIDER;
+  lastVolts = platform::pinVolts(POWER_SENSE_PIN) * POWER_SENSE_DIVIDER;
 
   if (off) {
     if (lastVolts > POWER_OFF_VOLTS + REARM_MARGIN_VOLTS) off = false;

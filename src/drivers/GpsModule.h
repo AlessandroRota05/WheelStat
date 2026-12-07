@@ -25,9 +25,6 @@
 
 #include <Arduino.h>
 
-// Hardware UART dedicated to the receiver (not the USB debug port).
-extern HardwareSerial gpsSerial;
-
 namespace gpsModule {
 
 // Opens the UART and does all of the above. False if no NMEA ever came.

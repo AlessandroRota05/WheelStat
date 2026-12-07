@@ -331,4 +331,23 @@ v12.0 componenti riconosciuti da soli, molti nuovi.
       Verificato: 52 test sul PC, compilazione delle combinazioni di
       schede, lingue, display, BNO08x, microSD. Nessuno dei componenti
       nuovi e' mai stato collegato.
+
+v12.1 Raspberry Pi Pico W e Pico 2 W.
+      - src/platform/: le poche cose che cambiano tra famiglie di
+        microcontrollori (bus, seriale del GPS, filesystem, ADC, numeri
+        casuali, riavvio, aggiornamento via WiFi) dietro un'unica
+        interfaccia, con un file per l'ESP32 e uno per RP2040/RP2350. Il
+        resto del firmware non sa su che chip gira.
+      - Pico W (RP2040) e Pico 2 W (RP2350) sul core arduino-pico, con
+        la loro piedinatura in Config.h. Tutto come sull'ESP32 tranne il
+        QR del WiFi (il core non ha il generatore: la pagina non c'e').
+        Aggiornamento via WiFi attraverso lo spazio libero del
+        filesystem; serve una Flash Size con filesystem (1 MB sul Pico W,
+        2 MB sul Pico 2 W).
+      - Esclusi, con il motivo in HARDWARE.md: Arduino UNO R4 WiFi
+        (RAM), ESP8266 (RAM, pin, una sola UART completa).
+      - platformio.ini: ambienti picow e pico2w (non provati: verificata
+        solo la compilazione con l'Arduino IDE).
+      Verificato: compilazione Pico W, Pico 2 W, ESP32 classico e C3.
+      Nessun Pico e' mai stato collegato.
 ```

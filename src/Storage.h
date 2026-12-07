@@ -18,6 +18,8 @@
 #include <FS.h>
 #include <LittleFS.h>
 
+#include "platform/Platform.h"   // FILE_READ / FILE_WRITE on every core
+
 namespace storage {
 
 // Mounts the internal partition (formatting it on the very first boot) and

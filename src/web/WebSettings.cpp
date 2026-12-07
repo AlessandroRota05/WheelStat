@@ -1,6 +1,6 @@
 // WheelStat - the settings page and the firmware update from the browser.
 
-#include <Update.h>
+#include "../platform/Platform.h"
 
 #include "../Channels.h"
 #include "../Recorder.h"
@@ -148,32 +148,13 @@ void handleSettingsReset() {
 // Firmware update
 // ===========================================================================
 // The browser uploads the compiled sketch (WheelStat.ino.bin) and the device
-// writes it into the spare application slot of the flash, then restarts
-// from it. The running firmware is not touched until the new one has been
+// writes it where the platform keeps updates (the spare application slot on
+// the ESP32, the free filesystem on the Pico), then restarts from it. The running firmware is not touched until the new one has been
 // received whole and checked, so an upload that breaks off halfway leaves
 // the device as it was.
 
 static const char *updateError = nullptr;  // null while everything is fine
 static bool        updateBegun = false;
-
-// The first bytes of an ESP32 application image, enough to turn away the
-// wrong file before anything is written: the image magic, the chip it was
-// built for, and the marker of the application descriptor - which a
-// bootloader or a "merged" image of the whole flash does not have there.
-static bool isFirmwareForThisChip(const uint8_t *data, size_t size) {
-  constexpr size_t  CHIP_ID_OFFSET   = 12;
-  constexpr size_t  APP_DESC_OFFSET  = 32;
-  constexpr uint8_t IMAGE_MAGIC      = 0xE9;
-  constexpr uint32_t APP_DESC_MAGIC  = 0xABCD5432;
-
-  if (size < APP_DESC_OFFSET + 4 || data[0] != IMAGE_MAGIC) return false;
-
-  uint16_t chipId = data[CHIP_ID_OFFSET] | (data[CHIP_ID_OFFSET + 1] << 8);
-  uint32_t marker = (uint32_t)data[APP_DESC_OFFSET] | ((uint32_t)data[APP_DESC_OFFSET + 1] << 8) |
-                    ((uint32_t)data[APP_DESC_OFFSET + 2] << 16) |
-                    ((uint32_t)data[APP_DESC_OFFSET + 3] << 24);
-  return chipId == CONFIG_IDF_FIRMWARE_CHIP_ID && marker == APP_DESC_MAGIC;
-}
 
 // Called by the server for every piece of the uploaded file.
 void handleUpdateUpload() {
@@ -194,18 +175,18 @@ void handleUpdateUpload() {
     case UPLOAD_FILE_WRITE:
       if (updateError != nullptr) break;
       if (!updateBegun) {
-        if (!isFirmwareForThisChip(upload.buf, upload.currentSize)) {
+        if (!platform::isFirmwareImage(upload.buf, upload.currentSize)) {
           updateError = TR_E_NOT_FIRMWARE;
           break;
         }
-        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+        if (!platform::updateBegin()) {
           updateError = TR_E_UPDATE_FAILED;
           break;
         }
         updateBegun = true;
       }
-      if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
-        Update.abort();
+      if (!platform::updateWrite(upload.buf, upload.currentSize)) {
+        platform::updateAbort();
         updateError = TR_E_UPDATE_FAILED;
       }
       break;
@@ -213,12 +194,12 @@ void handleUpdateUpload() {
     case UPLOAD_FILE_END:
       // end(true) verifies the image and only then makes it the one to
       // boot from.
-      if (updateError == nullptr && (!updateBegun || !Update.end(true)))
+      if (updateError == nullptr && (!updateBegun || !platform::updateEnd()))
         updateError = TR_E_UPDATE_FAILED;
       break;
 
     case UPLOAD_FILE_ABORTED:
-      if (updateBegun) Update.abort();
+      if (updateBegun) platform::updateAbort();
       updateError = TR_E_UPDATE_FAILED;
       break;
   }
@@ -242,7 +223,7 @@ void handleUpdateDone() {
     endPage(page);
   }
   delay(1000);  // let the answer reach the phone
-  ESP.restart();
+  platform::restart();
 }
 
 }  // namespace web

@@ -30,6 +30,8 @@ class String {
   char buf_[64];
 };
 
+class Stream;   // only named by src/platform/Platform.h
+
 class Print {
  public:
   virtual ~Print() {}

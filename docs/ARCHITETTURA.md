@@ -21,6 +21,7 @@ WheelStat/
     Recorder, Sessions, SessionFormat    scrittura e lettura delle sessioni
     Storage, Buttons, Util, Version
     Power              i 12 V della moto: chiude la sessione quando si gira la chiave (opzionale)
+    platform/          ciò che cambia tra famiglie di microcontrollori: ESP32, Pico W / Pico 2 W
     core/              logica senza Arduino, testata sul PC
     drivers/           i componenti, riconosciuti all'avvio: weather/, imu/, gps/ (DRIVER.md)
     ui/                pagine OLED
