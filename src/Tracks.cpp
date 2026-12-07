@@ -202,9 +202,9 @@ void clearCheckpoints() {
 }
 
 // The lap just closed becomes the reference if there is none or it is
-// faster. Laps past MAX_LAPS are not timed, so they cannot compete.
+// faster.
 static void considerReference() {
-  if (laps::lapCount() == 0 || laps::lapCount() >= MAX_LAPS) return;
+  if (laps::lapCount() == 0) return;
 
   uint32_t lapMs = laps::lastLapMs();
   if (activeTrack.referencePoints > 0 && lapMs >= activeTrack.referenceLapMs) return;

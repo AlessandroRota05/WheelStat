@@ -56,6 +56,21 @@ constexpr uint8_t  LOG_RATE_MAX_HZ     = 10;
 // most this much, and the flash is not written three times a second.
 constexpr uint32_t LOG_FLUSH_MS = 5000;
 
+// Automatic recording (see core::AutoRecord), when enabled in the settings:
+// it starts riding off and stops after a few minutes parked.
+constexpr float    AUTO_START_SPEED_KMH = 20.0f;
+constexpr uint32_t AUTO_START_HOLD_MS   = 5000;   // a push across a car park is not a ride
+constexpr float    AUTO_STILL_SPEED_KMH = 5.0f;   // GPS speed of a parked bike is never 0
+constexpr uint8_t  AUTO_STOP_DEFAULT_MIN = 5;
+constexpr uint8_t  AUTO_STOP_MIN_MIN     = 1;
+constexpr uint8_t  AUTO_STOP_MAX_MIN     = 30;
+
+// A recording stops only if LOG is HELD this long: one press with gloves on,
+// meant for another key, must not end a session halfway. Starting takes a
+// press, as nothing is lost if it was a mistake.
+constexpr uint32_t LOG_HOLD_TO_STOP_MS = 1500;
+constexpr uint32_t HINT_MS             = 1500;    // "hold LOG" hint on the OLED
+
 // --- Storage ------------------------------------------------------------------
 constexpr int      MAX_SESSION_FILES = 9999;        // cap on LOG_n numbering
 constexpr uint32_t MIN_FREE_BYTES    = 32 * 1024UL; // below this, recording does not start

@@ -13,6 +13,7 @@
 #include <unity.h>
 
 #include "src/core/Ahrs.h"
+#include "src/core/AutoRecord.h"
 #include "src/core/AxisMap.h"
 #include "src/core/Gate.h"
 #include "src/core/GpsCommands.h"
@@ -24,6 +25,7 @@
 #include "src/core/SessionCodec.h"
 #include "src/core/SettingsRules.h"
 #include "src/core/Trace.h"
+#include "src/core/UtcTime.h"
 
 using namespace core;
 
@@ -483,6 +485,35 @@ static void test_laps_reset_keeps_the_course() {
   TEST_ASSERT_EQUAL(0, laps.closedTrace(points));
 }
 
+// Laps past MAX_LAPS: their times are not kept one by one, but they are
+// counted and can still be the best and the last lap.
+static void test_laps_counting_goes_on_past_max_laps() {
+  const float radius = 60;  // 18.8 s a lap at 20 m/s, 16.4 s at 23 m/s
+  LapLogic laps;
+  laps.setCourse(courseOn(Circuit{ radius, 20 }, 0));
+
+  const int fasterFrom = MAX_LAPS + 5, total = MAX_LAPS + 10;
+  float angle = -0.5f;
+  for (uint32_t i = 0; laps.lapCount() < total && i < 100000; i++) {
+    float speed = laps.lapCount() >= fasterFrom ? 23.0f : 20.0f;
+    angle += speed * 0.2f / radius;
+    float course = fmodf(90.0f + angle * 180.0f / PI_F, 360.0f);
+    if (course < 0) course += 360.0f;
+    laps.onFix(reportAt(radius * sinf(angle), -radius + radius * cosf(angle), speed * 3.6f,
+                        course, i * 200));
+  }
+
+  const uint32_t slowMs = (uint32_t)(2 * PI_F * radius / 20 * 1000);
+  const uint32_t fastMs = (uint32_t)(2 * PI_F * radius / 23 * 1000);
+  TEST_ASSERT_EQUAL(total, laps.lapCount());
+  TEST_ASSERT_EQUAL(MAX_LAPS, laps.storedLaps());
+  TEST_ASSERT_UINT32_WITHIN(60, slowMs, laps.lapMs(MAX_LAPS - 1));
+  TEST_ASSERT_GREATER_OR_EQUAL(fasterFrom, laps.bestLap());
+  TEST_ASSERT_UINT32_WITHIN(60, fastMs, laps.bestLapMs());
+  TEST_ASSERT_UINT32_WITHIN(60, fastMs, laps.lastLapMs());
+  TEST_ASSERT_EQUAL_UINT32(laps.lastLapMs(), laps.lastSectorMs(0));
+}
+
 static void test_laps_closed_trace_covers_the_whole_lap() {
   Circuit circuit = { 200, 20 };
   LapLogic laps;
@@ -785,6 +816,127 @@ static void test_grip_risk() {
 }
 
 // ===========================================================================
+// UTC time
+// ===========================================================================
+
+static void test_utc_from_civil() {
+  TEST_ASSERT_EQUAL_UINT32(0, unixFromCivil({ 1970, 1, 1, 0, 0, 0 }));
+  TEST_ASSERT_EQUAL_UINT32(951868800u, unixFromCivil({ 2000, 3, 1, 0, 0, 0 }));
+  TEST_ASSERT_EQUAL_UINT32(1709208000u, unixFromCivil({ 2024, 2, 29, 12, 0, 0 }));
+  TEST_ASSERT_EQUAL_UINT32(1796653925u, unixFromCivil({ 2026, 12, 7, 14, 32, 5 }));
+  TEST_ASSERT_EQUAL_UINT32(4102444799u, unixFromCivil({ 2099, 12, 31, 23, 59, 59 }));
+}
+
+static void test_utc_round_trip() {
+  // Every day from 2024 to 2099, around the leap days included.
+  for (uint32_t t = 1704067200u; t < 4102444800u; t += 86400u + 3671u) {
+    CivilTime c = civilFromUnix(t);
+    TEST_ASSERT_EQUAL_UINT32(t, unixFromCivil(c));
+  }
+  CivilTime leap = civilFromUnix(1709208000u);
+  TEST_ASSERT_EQUAL(2024, leap.year);
+  TEST_ASSERT_EQUAL(2, leap.month);
+  TEST_ASSERT_EQUAL(29, leap.day);
+  TEST_ASSERT_EQUAL(12, leap.hour);
+}
+
+static void test_utc_plausible_date() {
+  TEST_ASSERT_TRUE(plausibleDate(2026, 12, 7));
+  TEST_ASSERT_FALSE(plausibleDate(2000, 0, 0));   // empty fields
+  TEST_ASSERT_FALSE(plausibleDate(1980, 1, 6));   // a receiver's default
+  TEST_ASSERT_FALSE(plausibleDate(2026, 13, 1));
+}
+
+static void test_utc_iso_format() {
+  char text[ISO_TIME_SIZE];
+  formatIsoUtc(1796653925u, -1, text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("2026-12-07T14:32:05Z", text);
+  formatIsoUtc(1796653925u, 333, text, sizeof(text));
+  TEST_ASSERT_EQUAL_STRING("2026-12-07T14:32:05.333Z", text);
+}
+
+// ===========================================================================
+// Automatic recording
+// ===========================================================================
+
+struct AutoRide {
+  AutoRecord logic;
+  AutoRecord::Input in = { true, false, true, 0.0f, 60000, 0 };
+
+  // `seconds` at a steady speed, one update every 100 ms: the first action.
+  AutoRecord::Action ride(float speedKmh, float seconds) {
+    in.speedKmh = speedKmh;
+    AutoRecord::Action first = AutoRecord::Action::None;
+    for (int i = 0; i < (int)(seconds * 10); i++) {
+      in.nowMs += 100;
+      AutoRecord::Action action = logic.update(in);
+      if (action == AutoRecord::Action::Start) in.recording = true;
+      if (action == AutoRecord::Action::Stop) in.recording = false;
+      if (first == AutoRecord::Action::None) first = action;
+    }
+    return first;
+  }
+};
+
+static void test_auto_starts_riding_off_and_stops_parked() {
+  AutoRide r;
+  TEST_ASSERT_TRUE(r.ride(0, 30) == AutoRecord::Action::None);
+  TEST_ASSERT_TRUE(r.ride(40, AUTO_START_HOLD_MS / 1000.0f - 0.5f) == AutoRecord::Action::None);
+  TEST_ASSERT_TRUE(r.ride(40, 1) == AutoRecord::Action::Start);
+
+  // Rolling at walking pace is not parking: the clock starts at the stop.
+  TEST_ASSERT_TRUE(r.ride(12, 120) == AutoRecord::Action::None);
+  TEST_ASSERT_TRUE(r.ride(2, 59) == AutoRecord::Action::None);
+  TEST_ASSERT_TRUE(r.ride(2, 2) == AutoRecord::Action::Stop);
+
+  // And off again.
+  TEST_ASSERT_TRUE(r.ride(40, 6) == AutoRecord::Action::Start);
+}
+
+static void test_auto_does_nothing_when_disabled() {
+  AutoRide r;
+  r.in.enabled = false;
+  TEST_ASSERT_TRUE(r.ride(80, 60) == AutoRecord::Action::None);
+  r.in.recording = true;
+  TEST_ASSERT_TRUE(r.ride(0, 600) == AutoRecord::Action::None);
+}
+
+static void test_auto_no_fix_is_parked_and_never_a_start() {
+  AutoRide r;
+  r.in.hasFix = false;
+  TEST_ASSERT_TRUE(r.ride(80, 30) == AutoRecord::Action::None);  // speed without fix: stale
+  r.in.recording = true;
+  TEST_ASSERT_TRUE(r.ride(80, 61) == AutoRecord::Action::Stop);
+}
+
+static void test_auto_respects_the_rider() {
+  AutoRide r;
+  // Started by hand on a parked bike: not stopped at once.
+  r.ride(0, 300);
+  r.in.recording = true;
+  TEST_ASSERT_TRUE(r.ride(0, 50) == AutoRecord::Action::None);
+
+  // Stopped by hand while riding: not restarted until the bike has stood.
+  r.ride(40, 10);
+  r.in.recording = false;
+  r.logic.onManualStop();
+  TEST_ASSERT_TRUE(r.ride(40, 60) == AutoRecord::Action::None);
+  r.ride(0, 1);
+  TEST_ASSERT_TRUE(r.ride(40, 6) == AutoRecord::Action::Start);
+}
+
+static void test_auto_failed_start_is_not_retried_while_riding() {
+  AutoRide r;
+  r.in.speedKmh = 40;
+  int starts = 0;
+  for (int i = 0; i < 600; i++) {  // a minute; the recorder refuses every start
+    r.in.nowMs += 100;
+    if (r.logic.update(r.in) == AutoRecord::Action::Start) starts++;
+  }
+  TEST_ASSERT_EQUAL(1, starts);
+}
+
+// ===========================================================================
 // Settings
 // ===========================================================================
 
@@ -799,6 +951,8 @@ static void test_settings_defaults() {
   TEST_ASSERT_EQUAL_FLOAT(35.0f, settings.eventThreshold[EV_LEAN]);
   TEST_ASSERT_EQUAL_FLOAT(0.70f, settings.eventThreshold[EV_HARD_BRAKE]);
   TEST_ASSERT_EQUAL_FLOAT(LEAN_MAX_IDEAL_DEG, settings.leanAlertDeg);
+  TEST_ASSERT_EQUAL(0, settings.autoRecord);
+  TEST_ASSERT_EQUAL(AUTO_STOP_DEFAULT_MIN, settings.autoStopMinutes);
 }
 
 static void test_settings_are_forced_into_their_limits() {
@@ -820,6 +974,15 @@ static void test_settings_are_forced_into_their_limits() {
   settings.logRateHz = 0;
   sanitize(settings, "WheelStat");
   TEST_ASSERT_EQUAL(LOG_RATE_MIN_HZ, settings.logRateHz);
+
+  settings.autoRecord = 7;
+  settings.autoStopMinutes = 0;
+  sanitize(settings, "WheelStat");
+  TEST_ASSERT_EQUAL(1, settings.autoRecord);
+  TEST_ASSERT_EQUAL(AUTO_STOP_MIN_MIN, settings.autoStopMinutes);
+  settings.autoStopMinutes = 200;
+  sanitize(settings, "WheelStat");
+  TEST_ASSERT_EQUAL(AUTO_STOP_MAX_MIN, settings.autoStopMinutes);
 }
 
 static void test_settings_wifi_credentials() {
@@ -892,6 +1055,7 @@ int main(int, char **) {
   RUN_TEST(test_laps_a_pass_too_soon_is_ignored);
   RUN_TEST(test_laps_riding_to_the_start_the_wrong_way_is_not_a_lap);
   RUN_TEST(test_laps_reset_keeps_the_course);
+  RUN_TEST(test_laps_counting_goes_on_past_max_laps);
   RUN_TEST(test_laps_closed_trace_covers_the_whole_lap);
 
   RUN_TEST(test_trace_thins_itself_out);
@@ -915,6 +1079,17 @@ int main(int, char **) {
   RUN_TEST(test_log_sample_count);
   RUN_TEST(test_log_signed_peak);
   RUN_TEST(test_grip_risk);
+
+  RUN_TEST(test_utc_from_civil);
+  RUN_TEST(test_utc_round_trip);
+  RUN_TEST(test_utc_plausible_date);
+  RUN_TEST(test_utc_iso_format);
+
+  RUN_TEST(test_auto_starts_riding_off_and_stops_parked);
+  RUN_TEST(test_auto_does_nothing_when_disabled);
+  RUN_TEST(test_auto_no_fix_is_parked_and_never_a_start);
+  RUN_TEST(test_auto_respects_the_rider);
+  RUN_TEST(test_auto_failed_start_is_not_retried_while_riding);
 
   RUN_TEST(test_settings_defaults);
   RUN_TEST(test_settings_are_forced_into_their_limits);

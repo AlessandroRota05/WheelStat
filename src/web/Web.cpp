@@ -6,6 +6,7 @@
 #include "../Recorder.h"
 #include "../SessionFormat.h"
 #include "../Settings.h"
+#include "../core/UtcTime.h"
 #include "../i18n/Text.h"
 #include "WebInternal.h"
 
@@ -46,20 +47,22 @@ void begin() {
   server.on("/session/data",            handleSessionData);
   server.on("/download",                handleDownload);
   server.on("/gpx",                     handleGpx);
-  server.on("/delete",                  handleDelete);
-  server.on("/records/reset",           handleRecordsReset);
-  server.on("/tracks/create",           handleTrackCreate);
-  server.on("/tracks/select",           handleTrackSelect);
-  server.on("/tracks/free",             handleTrackFree);
-  server.on("/tracks/delete",           handleTrackDelete);
-  server.on("/tracks/checkpoint/add",   handleCheckpointAdd);
-  server.on("/tracks/checkpoint/clear", handleCheckpointsClear);
 
-  // POST only: the network password must not end up in an address, where
-  // the browser history would keep it.
-  server.on("/settings/save",  HTTP_POST, handleSettingsSave);
-  server.on("/settings/reset", HTTP_POST, handleSettingsReset);
-  server.on("/update",         HTTP_POST, handleUpdateDone, handleUpdateUpload);
+  // Whatever changes something is POST only (see postButton()). A link can
+  // be followed again without anyone pressing it - a preview, a prefetch, a
+  // tab reopened from the history - and the network password must not end
+  // up in an address, where the browser history would keep it.
+  server.on("/delete",                  HTTP_POST, handleDelete);
+  server.on("/records/reset",           HTTP_POST, handleRecordsReset);
+  server.on("/tracks/create",           HTTP_POST, handleTrackCreate);
+  server.on("/tracks/select",           HTTP_POST, handleTrackSelect);
+  server.on("/tracks/free",             HTTP_POST, handleTrackFree);
+  server.on("/tracks/delete",           HTTP_POST, handleTrackDelete);
+  server.on("/tracks/checkpoint/add",   HTTP_POST, handleCheckpointAdd);
+  server.on("/tracks/checkpoint/clear", HTTP_POST, handleCheckpointsClear);
+  server.on("/settings/save",           HTTP_POST, handleSettingsSave);
+  server.on("/settings/reset",          HTTP_POST, handleSettingsReset);
+  server.on("/update",                  HTTP_POST, handleUpdateDone, handleUpdateUpload);
 
   server.onNotFound(handleNotFound);
 }
@@ -169,6 +172,54 @@ void printEscaped(Print &out, const char *text) {
 void printTrackName(Print &out, const char *name) {
   if (strcmp(name, sessionFormat::FREE_TRACK) == 0) out.print(TR_W_FREE_SHORT);
   else printEscaped(out, name);
+}
+
+void postButton(Print &page, const char *action, const char *field, const char *value,
+                const char *cssClass, const char *label, const char *confirmText) {
+  page.print(F("<form class='act' method='post' action='"));
+  page.print(action);
+  page.print('\'');
+  if (confirmText != nullptr) {
+    page.print(F(" onsubmit=\"return confirm('"));
+    page.print(confirmText);
+    page.print(F("')\""));
+  }
+  page.print('>');
+  if (field != nullptr) {
+    page.print(F("<input type='hidden' name='"));
+    page.print(field);
+    page.print(F("' value='"));
+    printEscaped(page, value);
+    page.print(F("'>"));
+  }
+  page.print(F("<button type='submit' class='"));
+  page.print(cssClass);
+  page.print(F("'>"));
+  page.print(label);
+  page.print(F("</button></form>"));
+}
+
+void printUtcText(Print &page, uint32_t unixSeconds) {
+  const core::CivilTime t = core::civilFromUnix(unixSeconds);
+  page.printf("%04d-%02d-%02d %02d:%02d UTC", t.year, t.month, t.day, t.hour, t.minute);
+}
+
+void printLocalTime(Print &page, uint32_t unixSeconds) {
+  page.printf("<span data-t='%lu'>", (unsigned long)unixSeconds);
+  printUtcText(page, unixSeconds);
+  page.print(F("</span>"));
+}
+
+// The phone knows its time zone and its daylight saving, the device does
+// not: every [data-t] gets its date rewritten in local time, followed by
+// its data-s if it has one (an <option> holds text only).
+void printLocalTimeScript(Print &page) {
+  page.print(F("<script>(function(){var l=document.documentElement.lang;"
+               "document.querySelectorAll('[data-t]').forEach(function(e){"
+               "var d=new Date(e.dataset.t*1000);"
+               "e.textContent=d.toLocaleDateString(l,{day:'numeric',month:'short',year:'numeric'})"
+               "+' '+d.toLocaleTimeString(l,{hour:'2-digit',minute:'2-digit'})+(e.dataset.s||'');"
+               "});})();</script>"));
 }
 
 void redirect(const char *location) {

@@ -2,7 +2,7 @@
 
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-ESP32%20%7C%20Pico%20W-orange.svg)
-![Firmware](https://img.shields.io/badge/firmware-v12.1-green.svg)
+![Firmware](https://img.shields.io/badge/firmware-v12.2-green.svg)
 
 **[🇮🇹 Italiano](#italiano) · [🇬🇧 English](#english)**
 
@@ -25,7 +25,7 @@
 - **Piega, impennata/stoppie e forze G** da un'IMU (BNO055 o un'altra fra una decina), con un filtro che scarta gli urti delle buche e, per le IMU senza fusione propria, un filtro d'assetto che usa la velocità GPS per non perdere la piega in curva.
 - **Velocità, posizione e cronometro sul giro** da un GPS fino a 10 Hz: traguardo e fino a due intertempi, con il **delta in tempo reale** sul tuo giro migliore.
 - **Rischio grip** stimato da temperatura e umidità, che abbassa la soglia dell'allarme di piega.
-- **Registrazione sulla flash interna**, tre campioni al secondo: circa cinque ore, senza scheda SD.
+- **Registrazione**, tre campioni al secondo: circa cinque ore sulla flash interna, senza bisogno di altro, o centinaia su una microSD se ne monti una. Può partire e fermarsi da sola in base alla velocità; ogni sessione ha data e ora prese dal GPS.
 - **Sito sul telefono**: telemetria live, grafici e mappa di ogni sessione, confronto tra sessioni, tracciati salvati, download in CSV e GPX, impostazioni e aggiornamento del firmware via WiFi.
 - **Componenti riconosciuti da soli**: sensore meteo, IMU, GPS e microSD si trovano all'accensione, senza configurare niente.
 - **Interfaccia in italiano o in inglese**, scelta alla compilazione.
@@ -114,7 +114,9 @@ Sulla moto, da fermo e in piano, **OK sulla pagina 0 o 3** azzera piega e becche
 <a id="it-oled"></a>
 ### Display
 
-**SU/GIÙ** scorrono le pagine, **LOG** avvia e ferma la registrazione, **OK** fa una cosa diversa per pagina. La barra in alto mostra a colpo d'occhio cosa funziona: il GPS (un cerchio, col punto al centro quando c'è il fix) e i satelliti, una bandiera a scacchi se c'è un traguardo, il simbolo del WiFi quando è acceso e, mentre registri, un pallino lampeggiante col tempo di registrazione. Il tratto spesso sulla linea sotto il titolo dice in quale delle dieci pagine sei.
+**SU/GIÙ** scorrono le pagine, **OK** fa una cosa diversa per pagina. **LOG** avvia la registrazione con una pressione e la ferma solo **tenendolo premuto** per un secondo e mezzo: coi guanti una pressione per sbaglio non deve chiudere la sessione a metà. Una pressione breve durante una registrazione lo ricorda sul display.
+
+La barra in alto mostra a colpo d'occhio cosa funziona: il GPS (un cerchio, col punto al centro quando c'è il fix) e i satelliti, una bandiera a scacchi se c'è un traguardo, il simbolo del WiFi quando è acceso e, mentre registri, un pallino lampeggiante col tempo di registrazione. Il tratto spesso sulla linea sotto il titolo dice in quale delle dieci pagine sei (la pagina del QR, che c'è solo a WiFi acceso, non ha titolo e non conta).
 
 | # | Pagina | Cosa mostra | Tasto OK |
 |---|---|---|---|
@@ -156,12 +158,12 @@ Sulla pagina **WiFi** premi OK: l'ESP32 crea la sua rete. Passa alla pagina succ
 
 | Pagina | Cosa fa |
 |---|---|
-| **Sessioni** | Elenco delle registrazioni: grafici, download in CSV o GPX, elimina |
+| **Sessioni** | Elenco delle registrazioni con data e ora (nel fuso del telefono): grafici, download in CSV o GPX, elimina |
 | **Grafici** | Una sessione: percorso colorato per piega, poi velocità, piega, impennata e forze G. Scegli un giro e scorri un grafico col dito per leggere i valori in quel punto. Scegliendo un secondo giro, i due si sovrappongono nello stesso punto della pista, con un grafico del distacco che mostra dove guadagni e dove perdi. Sotto, i tempi con i settori e il giro ideale |
 | **Live** | Telemetria in tempo reale, percorso, delta sul giro |
 | **Tracciati** | Crea e scegli i tracciati, intertempi, record, classifica |
 | **Confronta** | Due sessioni affiancate, giro per giro |
-| **Impostazioni** | Rete WiFi, campioni al secondo, soglie degli eventi, allarme di piega, aggiornamento del firmware |
+| **Impostazioni** | Rete WiFi, campioni al secondo, avvio e stop automatici, soglie degli eventi, allarme di piega, aggiornamento del firmware |
 
 La pagina Live dice se la connessione è caduta: senza, gli ultimi valori ricevuti resterebbero a schermo come se fossero attuali.
 
@@ -174,6 +176,8 @@ La pagina Live dice se la connessione è caduta: senza, gli ultimi valori ricevu
 </p>
 
 Durante una registrazione grafici, download e impostazioni sono bloccati: servire un file grande fermerebbe la telemetria.
+
+**Avvio e stop automatici** (dalle Impostazioni, spenti all'inizio). La registrazione parte da sola dopo 5 secondi sopra i 20 km/h col GPS agganciato, e si chiude dopo i minuti che scegli (5 all'inizio) da fermo, sotto i 5 km/h o senza GPS, come in un garage. Il tasto LOG funziona sempre. Se fermi tu la registrazione mentre sei in moto, non riparte finché non ti sei fermato.
 
 **Aggiornare senza cavo.** Dalle Impostazioni carichi un nuovo firmware via WiFi: il file è `WheelStat.ino.bin` (Arduino IDE: *Sketch → Esporta sketch compilato*; PlatformIO: `.pio/build/esp32/firmware.bin`). Un file che non è un firmware per lo stesso chip viene rifiutato prima di scrivere, e quello in uso resta al suo posto finché il nuovo non è arrivato intero. Sessioni, tracciati e impostazioni restano.
 
@@ -210,7 +214,9 @@ Fermati sul traguardo con il GPS agganciato e premi **OK sulla pagina Giri**, op
 
 Una sessione occupa **24 byte a campione, 3 campioni al secondo** (da 1 a 10, dalle Impostazioni): circa 260 KB l'ora, cinque ore nella memoria dati da 1,4 MB, centinaia su una **microSD** se ne monti una (le sessioni vanno lì da sole). Ogni campione porta il picco di piega, impennata e G del suo intervallo. I dati vanno sulla flash ogni 5 secondi: togliendo alimentazione si perdono al più quelli. A memoria piena la registrazione si chiude da sola.
 
-Dal sito la sessione si scarica in **GPX** (il percorso, per Google Earth e simili) o in **CSV**:
+**Data e ora** vengono dal GPS, in UTC: il sito le mostra nel fuso del telefono. Se premi LOG prima del fix, l'ora d'inizio viene ricavata appena arriva. Una sessione registrata tutta senza GPS resta col suo numero (`LOG_12`).
+
+Dal sito la sessione si scarica in **GPX** (il percorso con l'ora di ogni punto, per Google Earth, Strava e simili) o in **CSV**:
 
 ```
 Time_s,Lean,Pitch,G_Lat,G_Long,Speed_Kmh,Temp_C,Hum_%,Risk_%,Lat,Lon,Lap
@@ -219,6 +225,7 @@ Time_s,Lean,Pitch,G_Lat,G_Long,Speed_Kmh,Temp_C,Hum_%,Risk_%,Lat,Lon,Lap
 ...
 
 TRACK,free
+START,2026-12-07T14:32:05Z
 SUMMARY,Lean_R,...,Speed_Kmh,Duration_s
 MAX,48.7,...,112,1384
 EVENTS,Wheelies>15,Stoppies>10,Leans>35,HardBrakes>0.70G,HardAccels>0.50G
@@ -226,9 +233,11 @@ TOTAL,3,0,17,9,12
 
 LAPS,Time_s
 Lap_1,94.20*
+LAP_COUNT,1
+BEST,Lap_1,94.20
 ```
 
-`Lean` è positivo a destra, `Pitch` in impennata, `G_Lat` a destra, `G_Long` in accelerazione; l'asterisco segna il giro migliore. Il CSV è sempre in inglese, qualunque sia la lingua dell'interfaccia.
+`Lean` è positivo a destra, `Pitch` in impennata, `G_Lat` a destra, `G_Long` in accelerazione; l'asterisco segna il giro migliore. `START` è l'ora del primo campione in UTC (vuota se il GPS non l'ha mai data). Il riepilogo elenca i tempi dei primi 50 giri; `LAP_COUNT` e `BEST` contano anche quelli dopo. Il CSV è sempre in inglese, qualunque sia la lingua dell'interfaccia.
 
 <a id="it-driver"></a>
 ### Altre schede e componenti
@@ -299,7 +308,7 @@ Il rischio grip è indicativo e non sostituisce la tua valutazione di asfalto e 
 - **Lean, wheelie/stoppie and G-forces** from an IMU (a BNO055 or one of about ten others), with a filter that throws away pothole hits and, for IMUs without fusion of their own, an attitude filter that uses the GPS speed so the lean is not lost in corners.
 - **Speed, position and lap timing** from a GPS at up to 10 Hz: a finish line and up to two splits, with a **live delta** against your best lap.
 - **Grip risk** estimated from temperature and humidity, which lowers the lean-alert threshold.
-- **Recording to the internal flash**, three samples a second: about five hours, no SD card.
+- **Recording**, three samples a second: about five hours on the internal flash with nothing else needed, or hundreds on a microSD if you fit one. It can start and stop by itself from the speed; every session has its date and time from the GPS.
 - **A website on your phone**: live telemetry, charts and a map of every session, session comparison, saved tracks, CSV and GPX download, settings and firmware update over WiFi.
 - **Components recognised by themselves**: weather sensor, IMU, GPS and microSD are found at power-up, with nothing to configure.
 - **Interface in Italian or English**, chosen at build time.
@@ -388,7 +397,9 @@ On the bike, stopped and level, **OK on page 0 or 3** zeroes lean and pitch to m
 <a id="en-oled"></a>
 ### Display
 
-**UP/DOWN** scroll the pages, **LOG** starts and stops recording, **OK** does a different job per page. The top bar shows at a glance what is working: the GPS (a ring, with a dot in the middle once there is a fix) and the satellites, a chequered flag when a finish line is set, the WiFi symbol when it is on and, while recording, a blinking dot with the recording time. The thick stretch on the line under the title tells which of the ten pages you are on.
+**UP/DOWN** scroll the pages, **OK** does a different job per page. **LOG** starts recording with a press and stops it only when **held down** for a second and a half: with gloves on, a press by mistake must not end the session halfway. A short press during a recording says so on the display.
+
+The top bar shows at a glance what is working: the GPS (a ring, with a dot in the middle once there is a fix) and the satellites, a chequered flag when a finish line is set, the WiFi symbol when it is on and, while recording, a blinking dot with the recording time. The thick stretch on the line under the title tells which of the ten pages you are on (the QR page, there only while the WiFi is on, has no title and does not count).
 
 | # | Page | What it shows | OK button |
 |---|---|---|---|
@@ -430,12 +441,12 @@ On the **WiFi** page press OK: the ESP32 creates its own network. Go to the next
 
 | Page | What it does |
 |---|---|
-| **Sessions** | List of recordings: charts, CSV or GPX download, delete |
+| **Sessions** | List of recordings with date and time (in the phone's time zone): charts, CSV or GPX download, delete |
 | **Charts** | One session: path coloured by lean, then speed, lean, wheelie and G-forces. Pick a lap and slide a finger along a chart to read the values at that point. Pick a second lap and the two are overlaid at the same point of the track, with a gap chart showing where you gain and where you lose. Below, the times with sectors and the ideal lap |
 | **Live** | Real-time telemetry, path, lap delta |
 | **Tracks** | Create and select tracks, splits, records, leaderboard |
 | **Compare** | Two sessions side by side, lap by lap |
-| **Settings** | WiFi network, samples per second, event thresholds, lean alert, firmware update |
+| **Settings** | WiFi network, samples per second, automatic start and stop, event thresholds, lean alert, firmware update |
 
 The Live page tells when the connection drops: otherwise the last values received would stay on screen looking current.
 
@@ -448,6 +459,8 @@ The Live page tells when the connection drops: otherwise the last values receive
 </p>
 
 While recording, charts, downloads and settings are blocked: serving a large file would stall the telemetry.
+
+**Automatic start and stop** (from Settings, off at first). Recording starts by itself after 5 seconds above 20 km/h with a GPS fix, and stops after the minutes you choose (5 at first) parked, below 5 km/h or without GPS, as in a garage. The LOG key always works. If you stop the recording yourself while riding, it does not restart until you have stopped.
 
 **Updating without a cable.** Settings uploads a new firmware over WiFi: the file is `WheelStat.ino.bin` (Arduino IDE: *Sketch → Export Compiled Binary*; PlatformIO: `.pio/build/esp32/firmware.bin`). A file that is not a firmware for the same chip is refused before anything is written, and the running one stays in place until the new one has arrived whole. Sessions, tracks and settings are kept.
 
@@ -484,7 +497,9 @@ Stop on the finish line with a GPS fix and press **OK on the Laps page**, or cre
 
 A session takes **24 bytes per sample, 3 samples a second** (1 to 10, from Settings): about 260 KB an hour, five hours in the 1.4 MB data area, hundreds on a **microSD** if you fit one (sessions go there by themselves). Each sample carries the peak of lean, wheelie and G over its interval. Data reaches the flash every 5 seconds: cutting power loses those at most. When the storage is full the recording closes by itself.
 
-The website exports a session as **GPX** (the path, for Google Earth and the like) or **CSV**:
+**Date and time** come from the GPS, in UTC: the website shows them in the phone's time zone. If you press LOG before the fix, the start time is worked out as soon as it comes. A session recorded entirely without GPS keeps its number (`LOG_12`).
+
+The website exports a session as **GPX** (the path with the time of every point, for Google Earth, Strava and the like) or **CSV**:
 
 ```
 Time_s,Lean,Pitch,G_Lat,G_Long,Speed_Kmh,Temp_C,Hum_%,Risk_%,Lat,Lon,Lap
@@ -493,6 +508,7 @@ Time_s,Lean,Pitch,G_Lat,G_Long,Speed_Kmh,Temp_C,Hum_%,Risk_%,Lat,Lon,Lap
 ...
 
 TRACK,free
+START,2026-12-07T14:32:05Z
 SUMMARY,Lean_R,...,Speed_Kmh,Duration_s
 MAX,48.7,...,112,1384
 EVENTS,Wheelies>15,Stoppies>10,Leans>35,HardBrakes>0.70G,HardAccels>0.50G
@@ -500,9 +516,11 @@ TOTAL,3,0,17,9,12
 
 LAPS,Time_s
 Lap_1,94.20*
+LAP_COUNT,1
+BEST,Lap_1,94.20
 ```
 
-`Lean` is positive to the right, `Pitch` in a wheelie, `G_Lat` to the right, `G_Long` when accelerating; the asterisk marks the best lap. The CSV is always in English, whatever the interface language.
+`Lean` is positive to the right, `Pitch` in a wheelie, `G_Lat` to the right, `G_Long` when accelerating; the asterisk marks the best lap. `START` is the time of the first sample in UTC (empty if the GPS never gave it). The summary lists the times of the first 50 laps; `LAP_COUNT` and `BEST` count the later ones too. The CSV is always in English, whatever the interface language.
 
 <a id="en-drivers"></a>
 ### Other boards and components

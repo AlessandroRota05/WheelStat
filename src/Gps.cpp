@@ -5,6 +5,7 @@
 #include "../Config.h"
 #include "Tuning.h"
 #include "core/GpsClock.h"
+#include "core/UtcTime.h"
 #include "drivers/GpsModule.h"
 #include "platform/Platform.h"
 
@@ -128,6 +129,23 @@ bool nextSample(core::GpsSample &out) {
 }
 
 uint32_t clockMs() { return fixClock.now(millis()); }
+
+bool utcNow(uint32_t &unixSeconds) {
+  if (!current.valid || !parser.date.isValid() || !parser.time.isValid()) return false;
+
+  core::CivilTime time;
+  time.year   = parser.date.year();
+  time.month  = parser.date.month();
+  time.day    = parser.date.day();
+  time.hour   = parser.time.hour();
+  time.minute = parser.time.minute();
+  time.second = parser.time.second();
+  if (!core::plausibleDate(time.year, time.month, time.day)) return false;
+
+  // The sentence is a fraction of a second old by now.
+  unixSeconds = core::unixFromCivil(time) + parser.time.age() / 1000;
+  return true;
+}
 
 float distanceTo(double lat, double lon) {
   return (float)TinyGPSPlus::distanceBetween(current.lat, current.lon, lat, lon);

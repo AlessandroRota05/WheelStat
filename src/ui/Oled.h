@@ -70,6 +70,10 @@ void render();
 // Centred popup over the current page; blocks for POPUP_MS.
 void popup(const char *text);
 
+// The same kind of message drawn by render() for HINT_MS, without blocking:
+// for what the rider may see while riding.
+void hint(const char *text);
+
 // A message that replaces the page and stays until the next render(). For
 // when the firmware is about to be busy for a while (a firmware upload).
 void notice(const char *text);

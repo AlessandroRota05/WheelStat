@@ -113,6 +113,7 @@
 // --- Messaggi fissi ---
 #define TR_O_UPDATING         "AGGIORNAMENTO..."
 #define TR_O_POWER_SAVED      "SESSIONE SALVATA"
+#define TR_O_HINT_HOLD_LOG    "TIENI PREMUTO LOG"
 
 // ===========================================================================
 // Canali (tabelle del sito)
@@ -167,6 +168,7 @@
   "range:'Mostra',speed:'Velocità (km/h)',lean:'Piega (°)',leanShort:'piega'," \
   "pitch:'Impennata (+) / stoppie (-) (°)',g:'Forze G',glat:'laterale'," \
   "glon:'longitudinale'," \
+  "notListed:'giri dopo questi, non elencati'," \
   "noFooter:'Registrazione interrotta senza riepilogo (alimentazione persa?): mancano i tempi sul giro.'}"
 
 // --- Pagina Live ---
@@ -258,6 +260,10 @@
 #define TR_W_SET_LOG_RATE          "Campioni al secondo"
 #define TR_W_SET_LOG_HELP_1        "Con questa frequenza lo spazio libero basta per circa "
 #define TR_W_SET_LOG_HELP_2        " ore di registrazione."
+#define TR_W_SET_AUTO              "Avvio e stop automatici"
+#define TR_W_SET_AUTO_STOP         "Chiudi dopo, da fermo (min)"
+#define TR_W_SET_AUTO_HELP_1       "Parte da sola dopo qualche secondo sopra i "
+#define TR_W_SET_AUTO_HELP_2       " km/h; si chiude dopo questi minuti da fermo o senza GPS. Il tasto LOG funziona sempre."
 #define TR_W_SET_EVENTS            "Eventi e allarme"
 #define TR_W_SET_EVENTS_HELP       "Soglie oltre le quali una manovra viene contata come evento."
 #define TR_W_SET_LEAN_ALERT        "Piega massima"

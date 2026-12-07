@@ -52,21 +52,31 @@ void handleSessions() {
       // downloaded as they are, or deleted.
       const bool current = sessions::isCurrentFormat(name);
 
+      const sessions::Entry *entry = nullptr;
+      for (int i = 0; i < entryCount && entry == nullptr; i++)
+        if (strcmp(entries[i].name, name) == 0) entry = &entries[i];
+      const uint32_t startUtc = entry != nullptr ? entry->startUtc : 0;
+
       // The whole card opens the charts: on a phone that is the action
       // almost every time, so it gets the largest target. Downloads and
       // delete sit underneath, small, away from where the thumb lands.
       page.print(F("<li class='session'>"));
       if (current) page.printf("<a class='open' href='/session?f=%s'>", name);
       else page.print(F("<div class='open'>"));
+      // When it was, if the GPS said so, is what tells sessions apart; the
+      // file name goes underneath, it is the name of the downloads.
       page.print(F("<span><b>"));
-      page.print(name);
+      if (startUtc != 0) printLocalTime(page, startUtc);
+      else page.print(name);
       page.print(F("</b><br><span class='dim'>"));
-      for (int i = 0; i < entryCount; i++) {
-        if (strcmp(entries[i].name, name) != 0) continue;
-        printTrackName(page, entries[i].track);
-        page.printf(" &middot; %d", entries[i].lapCount);
+      if (startUtc != 0) {
+        page.print(name);
+        page.print(F(" &middot; "));
+      }
+      if (entry != nullptr) {
+        printTrackName(page, entry->track);
+        page.printf(" &middot; %d", entry->lapCount);
         page.print(F(TR_W_LAPS_WORD " &middot; "));
-        break;
       }
       page.printf("%.1f KB", file.size() / 1024.0);
       if (!current) page.print(F(" &middot; " TR_W_OLD_FORMAT));
@@ -76,9 +86,9 @@ void handleSessions() {
 
       page.printf("<div class='actions'><a href='/download?f=%s'>CSV</a>", name);
       if (current) page.printf("<a href='/gpx?f=%s'>GPX</a>", name);
-      page.printf("<a class='danger' href='/delete?f=%s' ", name);
-      page.print(F("onclick=\"return confirm('" TR_W_CONFIRM_DELETE_FILE "')\">"
-                   TR_W_DELETE "</a></div></li>"));
+      postButton(page, "/delete", "f", name, "link danger", TR_W_DELETE,
+                 TR_W_CONFIRM_DELETE_FILE);
+      page.print(F("</div></li>"));
       found++;
     }
     root.close();
@@ -100,6 +110,7 @@ void handleSessions() {
               percent >= 90 ? " full" : "", percent);
   page.print(F("<p><a href='/tracks'>" TR_W_TRACKS_AND_RECORDS " &rarr;</a></p>"));
 
+  printLocalTimeScript(page);
   endPage(page);
 }
 
@@ -222,18 +233,22 @@ static void printActiveTrack(Print &page) {
   page.printf("<div class='gap'>%d", checkpoints);
   page.print(checkpoints == 1 ? F(TR_W_CHECKPOINT_ONE) : F(TR_W_CHECKPOINT_MANY));
   if (checkpoints < MAX_CHECKPOINTS) {
-    if (gps::fix().valid)
-      page.print(F(" &nbsp;<a class='btn ghost small' href='/tracks/checkpoint/add'>"
-                   TR_W_ADD_CHECKPOINT "</a>"));
-    else
+    if (gps::fix().valid) {
+      page.print(F(" &nbsp;"));
+      postButton(page, "/tracks/checkpoint/add", nullptr, nullptr, "btn ghost small",
+                 TR_W_ADD_CHECKPOINT);
+    } else {
       page.print(F(" <span class='dim'>" TR_W_NEED_FIX_CHECKPOINT "</span>"));
+    }
   }
-  if (checkpoints > 0)
-    page.print(F(" &nbsp;<a class='btn danger small' href='/tracks/checkpoint/clear' "
-                 "onclick=\"return confirm('" TR_W_CONFIRM_CLEAR_CHECKPOINTS "')\">"
-                 TR_W_CLEAR_CHECKPOINTS "</a>"));
-  page.print(F("</div><div class='gap'><a class='btn ghost small' href='/tracks/free'>"
-               TR_W_BACK_TO_FREE "</a></div></div>"));
+  if (checkpoints > 0) {
+    page.print(F(" &nbsp;"));
+    postButton(page, "/tracks/checkpoint/clear", nullptr, nullptr, "btn danger small",
+               TR_W_CLEAR_CHECKPOINTS, TR_W_CONFIRM_CLEAR_CHECKPOINTS);
+  }
+  page.print(F("</div><div class='gap'>"));
+  postButton(page, "/tracks/free", nullptr, nullptr, "btn ghost small", TR_W_BACK_TO_FREE);
+  page.print(F("</div></div>"));
 }
 
 // Channel records of the active context (the active track, or free mode).
@@ -263,9 +278,10 @@ static void printRecords(Print &page) {
   page.print(best.sessions);
   page.print(F(TR_W_SESSIONS_WORD " &middot; "));
   page.print(best.totalMinutes);
-  page.print(F(TR_W_MINUTES_TOTAL "</span><a class='btn small danger' href='/records/reset' "
-               "onclick=\"return confirm('" TR_W_CONFIRM_RESET_RECORDS "')\">"
-               TR_W_RESET "</a></div>"));
+  page.print(F(TR_W_MINUTES_TOTAL "</span>"));
+  postButton(page, "/records/reset", nullptr, nullptr, "btn small danger", TR_W_RESET,
+             TR_W_CONFIRM_RESET_RECORDS);
+  page.print(F("</div>"));
 }
 
 // The finish line of a new track is the DEVICE's GPS position at the moment
@@ -275,7 +291,8 @@ static void printCreateForm(Print &page) {
   if (!gps::fix().valid) {
     page.print(F("<p class='danger'>" TR_W_NO_FIX_CREATE "</p>"));
   } else {
-    page.printf("<form class='inline' action='/tracks/create'><input name='name' maxlength='%u' ",
+    page.printf("<form class='inline' method='post' action='/tracks/create'>"
+                "<input name='name' maxlength='%u' ",
                 (unsigned)(sizeof(tracks::Track::name) - 1));
     page.print(F("placeholder='" TR_W_TRACK_NAME "' required>"
                  "<button type='submit' class='btn'>" TR_W_CREATE_HERE "</button></form>"));
@@ -312,11 +329,13 @@ static void printSavedTracks(Print &page, const sessions::Entry *entries, int se
     page.printf(" &middot; %d", track.course.checkpointCount + 1);
     page.print(F(TR_W_SECTORS_WORD "</span></span><span>"));
 
-    page.printf("<a class='btn ghost small' href='/tracks/select?id=%d'>", id);
-    page.print(F(TR_W_SELECT "</a> "));
-    page.printf("<a class='btn danger small' href='/tracks/delete?id=%d' ", id);
-    page.print(F("onclick=\"return confirm('" TR_W_CONFIRM_DELETE_TRACK "')\">"
-                 TR_W_DELETE "</a></span></div></li>"));
+    char idText[8];
+    snprintf(idText, sizeof(idText), "%d", id);
+    postButton(page, "/tracks/select", "id", idText, "btn ghost small", TR_W_SELECT);
+    page.print(' ');
+    postButton(page, "/tracks/delete", "id", idText, "btn danger small", TR_W_DELETE,
+               TR_W_CONFIRM_DELETE_TRACK);
+    page.print(F("</span></div></li>"));
   }
   if (found == 0) page.print(F("<li class='dim'>" TR_W_NO_TRACKS "</li>"));
   page.print(F("</ul>"));
@@ -345,22 +364,32 @@ void handleTracks() {
 // ===========================================================================
 // It answers "am I improving?" without opening two CSVs in a spreadsheet.
 
+// An <option> holds text only: the local time goes in through data-t, with
+// the rest of the label in data-s (see printLocalTimeScript()).
 static void printSessionOptions(Print &page, const sessions::Entry *entries, int count,
                                 const char *selected) {
   for (int i = 0; i < count; i++) {
-    page.printf("<option value='%s'%s>%s - ", entries[i].name,
-                strcmp(entries[i].name, selected) == 0 ? " selected" : "", entries[i].name);
-    printTrackName(page, entries[i].track);
-    page.printf(" (%d", entries[i].lapCount);
-    page.print(F(TR_W_LAPS_WORD ")</option>"));
-  }
-}
+    const sessions::Entry &entry = entries[i];
+    auto printRest = [&]() {
+      page.print(F(" - "));
+      printTrackName(page, entry.track);
+      page.printf(" (%d", entry.lapCount);
+      page.print(F(TR_W_LAPS_WORD ")"));
+    };
 
-static uint32_t fastestLap(const sessions::Info &info) {
-  uint32_t best = 0;
-  for (int i = 0; i < info.lapCount; i++)
-    if (best == 0 || info.lapTimes[i] < best) best = info.lapTimes[i];
-  return best;
+    page.printf("<option value='%s'%s", entry.name,
+                strcmp(entry.name, selected) == 0 ? " selected" : "");
+    if (entry.startUtc != 0) {
+      page.printf(" data-t='%lu' data-s='", (unsigned long)entry.startUtc);
+      printRest();
+      page.print('\'');
+    }
+    page.print('>');
+    if (entry.startUtc != 0) printUtcText(page, entry.startUtc);
+    else page.print(entry.name);
+    printRest();
+    page.print(F("</option>"));
+  }
 }
 
 // One table cell with a lap time; the faster of the two is highlighted, so a
@@ -408,9 +437,9 @@ static void printComparison(Print &page, const char *nameA, const char *nameB) {
                "<td class='dim num'>A</td><td class='dim num'>B</td>"
                "<td class='dim num'>A&minus;B</td></tr>"));
 
-  int rows = max(a.lapCount, b.lapCount);
+  int rows = max(a.storedLaps, b.storedLaps);
   for (int i = 0; i < rows; i++) {
-    bool hasA = i < a.lapCount, hasB = i < b.lapCount;
+    bool hasA = i < a.storedLaps, hasB = i < b.storedLaps;
     bool both = hasA && hasB;
 
     page.printf("<tr><td>%d</td>", i + 1);
@@ -420,7 +449,9 @@ static void printComparison(Print &page, const char *nameA, const char *nameB) {
     page.print(F("</tr>"));
   }
 
-  uint32_t bestA = fastestLap(a), bestB = fastestLap(b);
+  // From the summaries, not from the rows: past MAX_LAPS laps the best one
+  // may not be among them.
+  uint32_t bestA = a.bestLapMs, bestB = b.bestLapMs;
   page.print(F("<tr class='total'><td>" TR_W_BEST "</td>"));
   printTimeCell(page, true, bestA, bestA < bestB);
   printTimeCell(page, true, bestB, bestB < bestA);
@@ -461,6 +492,7 @@ void handleCompare() {
   if (selectedA.length() > 0 && selectedB.length() > 0 && selectedA != selectedB)
     printComparison(page, selectedA.c_str(), selectedB.c_str());
 
+  printLocalTimeScript(page);
   endPage(page);
 }
 

@@ -4,8 +4,9 @@
   WheelStat - src/Settings.h
   ===========================================================================
   What the rider can change from the website without rebuilding: network
-  name and password, log rate, event thresholds, lean alert. Kept in
-  /SETTINGS.BIN; the rules (defaults, limits) are in src/core/SettingsRules.
+  name and password, log rate, automatic recording, event thresholds, lean
+  alert. Kept in /SETTINGS.BIN; the rules (defaults, limits) are in
+  src/core/SettingsRules.
   ===========================================================================
 */
 
@@ -36,6 +37,8 @@ const char *wifiName();
 const char *wifiPassword();
 
 uint8_t      logRateHz();
+bool         autoRecord();
+uint32_t     autoStopMs();
 float        leanAlertDeg();
 const float *eventThresholds();  // [EVENT_COUNT]
 

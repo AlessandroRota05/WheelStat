@@ -7,8 +7,8 @@
 
 namespace settings {
 
-// "WSS1": bump it whenever core::Settings changes.
-constexpr uint32_t SETTINGS_MAGIC = 0x57535331;
+// "WSS2": bump it whenever core::Settings changes.
+constexpr uint32_t SETTINGS_MAGIC = 0x57535332;
 
 // Does not start with "LOG_", so the session download/delete endpoints can
 // never touch it.
@@ -59,6 +59,10 @@ const char *wifiPassword() {
 }
 
 uint8_t logRateHz() { return current.logRateHz; }
+
+bool autoRecord() { return current.autoRecord != 0; }
+
+uint32_t autoStopMs() { return current.autoStopMinutes * 60000UL; }
 
 float leanAlertDeg() { return current.leanAlertDeg; }
 

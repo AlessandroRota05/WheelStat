@@ -72,7 +72,19 @@ void handleSettings() {
               (unsigned long long)storage::freeBytes(), (unsigned)sizeof(core::SessionSample));
   page.print(F("<span class='hint'>" TR_W_SET_LOG_HELP_1 "<b id='hours'>"));
   page.printf("%.1f", hoursLeftAt(current.logRateHz));
-  page.print(F("</b>" TR_W_SET_LOG_HELP_2 "</span></div></div>"));
+  page.print(F("</b>" TR_W_SET_LOG_HELP_2 "</span>"));
+
+  page.printf("<label class='field'><span>" TR_W_SET_AUTO "</span>"
+              "<input type='checkbox' name='auto' value='1'%s></label>",
+              current.autoRecord ? " checked" : "");
+  page.printf("<label class='field'><span>" TR_W_SET_AUTO_STOP "</span>"
+              "<input type='number' name='autostop' value='%u' min='%u' max='%u' step='1' "
+              "required></label>",
+              (unsigned)current.autoStopMinutes, (unsigned)AUTO_STOP_MIN_MIN,
+              (unsigned)AUTO_STOP_MAX_MIN);
+  page.printf("<span class='hint'>" TR_W_SET_AUTO_HELP_1 "%.0f" TR_W_SET_AUTO_HELP_2 "</span>",
+              AUTO_START_SPEED_KMH);
+  page.print(F("</div></div>"));
 
   // --- Events and alert ---
   page.print(F("<h2>" TR_W_SET_EVENTS "</h2><div class='card'><div class='fields'>"));
@@ -125,6 +137,14 @@ void handleSettingsSave() {
   // Numbers out of range are brought back in by settings::save().
   long rate = server.arg("rate").toInt();
   updated.logRateHz = (uint8_t)constrain(rate, (long)LOG_RATE_MIN_HZ, (long)LOG_RATE_MAX_HZ);
+
+  // An unticked checkbox sends nothing at all.
+  updated.autoRecord = server.hasArg("auto") ? 1 : 0;
+  if (server.hasArg("autostop")) {
+    long minutes = server.arg("autostop").toInt();
+    updated.autoStopMinutes =
+      (uint8_t)constrain(minutes, (long)AUTO_STOP_MIN_MIN, (long)AUTO_STOP_MAX_MIN);
+  }
   for (int e = 0; e < EVENT_COUNT; e++) {
     char key[6];
     snprintf(key, sizeof(key), "ev%d", e);

@@ -59,6 +59,12 @@ function fmtClock(s){
  return m+':'+(s<10?'0':'')+s.toFixed(1);
 }
 function fmtGap(ms){return (ms>0?'+':'')+(ms/1000).toFixed(2);}
+// A Unix time in the phone's own time zone: the log keeps UTC
+function fmtDate(t){
+ var d=new Date(t*1000),l=document.documentElement.lang;
+ return d.toLocaleDateString(l,{day:'numeric',month:'short',year:'numeric'})+' '
+  +d.toLocaleTimeString(l,{hour:'2-digit',minute:'2-digit'});
+}
 
 // --- Decoding ----------------------------------------------------------------
 // Offsets are those of SessionHeader, SessionSample and SessionFooter in
@@ -69,18 +75,23 @@ function parse(buf){
  var hs=v.getUint16(4,true),ss=v.getUint16(6,true),fs=v.getUint16(8,true);
  if(size<hs||ss<24)return null;
 
- var s={rate:v.getUint8(10)||1,sectors:v.getUint8(11),laps:[],best:-1,foot:false};
- s.track=new TextDecoder().decode(new Uint8Array(buf,12,24)).replace(/\0[\s\S]*$/,'');
+ var s={rate:v.getUint8(10)||1,sectors:v.getUint8(11),start:v.getUint32(12,true),
+  laps:[],lapCount:0,best:-1,bestMs:0,foot:false};
+ s.track=new TextDecoder().decode(new Uint8Array(buf,16,24)).replace(/\0[\s\S]*$/,'');
 
- // The summary is the last fs bytes - if the recording was closed properly
+ // The summary is the last fs bytes - if the recording was closed properly.
+ // Its lap count is of every lap, its list of times stops at K.laps.
  var end=size,o=size-fs;
  if(o>=hs&&v.getUint32(o,true)==K.foot){
   end=o;s.foot=true;
   s.duration=v.getUint32(o+8,true);
-  var p=o+12+4*K.ch+2*K.ev;            // past the maxima and the event counts
-  var count=Math.min(v.getUint8(p),K.laps);
-  s.best=v.getInt8(p+1);
-  p=o+((p-o+2+3)&~3);                  // lap times start on a 4-byte boundary
+  s.start=v.getUint32(o+12,true)||s.start;  // also when the GPS had the date late
+  s.bestMs=v.getUint32(o+16,true);
+  var p=o+20+4*K.ch+2*K.ev;            // past the maxima and the event counts
+  s.lapCount=v.getUint16(p,true);
+  s.best=v.getInt16(p+2,true);
+  var count=Math.min(s.lapCount,K.laps);
+  p=o+((p-o+4+3)&~3);                  // lap times start on a 4-byte boundary
   for(var l=0;l<count;l++){
    var lap={ms:v.getUint32(p+4*l,true),sec:[]};
    for(var c=0;c<s.sectors&&c<K.sec;c++)
@@ -132,7 +143,7 @@ function prepare(){
 
 // --- Page --------------------------------------------------------------------
 function show(){
- byId('title').textContent=file+' · '+(S.track=='free'?T.free:S.track);
+ byId('title').textContent=(S.start?fmtDate(S.start):file)+' · '+(S.track=='free'?T.free:S.track);
 
  var maxSpeed=0,maxR=0,maxL=0,i,l;
  for(i=0;i<S.n;i++){
@@ -143,7 +154,7 @@ function show(){
  var facts=[[T.duration,fmtClock(S.foot?S.duration/1000:S.n/S.rate)],
   [T.maxSpeed,maxSpeed.toFixed(0)+' km/h'],
   [T.maxLean,maxR.toFixed(0)+'&deg; '+T.right+' / '+maxL.toFixed(0)+'&deg; '+T.left]];
- if(S.best>=0&&S.laps[S.best])facts.push([T.best,fmtLap(S.laps[S.best].ms)]);
+ if(S.best>=0)facts.push([T.best,fmtLap(S.bestMs)]);
  var ideal=idealLap();
  if(ideal)facts.push([T.ideal,fmtLap(ideal.ms)]);
  var h='<div class="pairs">';
@@ -199,7 +210,7 @@ function idealLap(){
 // each column in green, and the ideal lap at the bottom.
 function lapTable(ideal){
  if(!S.laps.length)return '';
- var best=S.best>=0?S.laps[S.best].ms:0,sectors=S.sectors>1,t,l,c;
+ var best=S.best>=0?S.bestMs:0,sectors=S.sectors>1,t,l,c;
  t='<h2>'+T.laps+'</h2><div class="card"><table><tr><td class="dim">#</td>'
   +'<td class="dim num">'+T.time+'</td><td class="dim num">'+T.gap+'</td>';
  if(sectors)for(c=0;c<S.sectors;c++)t+='<td class="dim num">S'+(c+1)+'</td>';
@@ -214,6 +225,8 @@ function lapTable(ideal){
   }
   t+='</tr>';
  }
+ if(S.lapCount>S.laps.length)
+  t+='<tr><td></td><td class="dim" colspan="2">+'+(S.lapCount-S.laps.length)+' '+T.notListed+'</td></tr>';
  if(ideal){
   t+='<tr class="total"><td></td><td class="num">'+fmtLap(ideal.ms)+'</td>'
    +'<td class="num dim">'+T.ideal+'</td>';

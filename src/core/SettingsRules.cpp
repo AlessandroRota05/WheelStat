@@ -28,7 +28,9 @@ static float clamped(float value, const Limits &limits) {
 }
 
 void applyDefaults(Settings &settings) {
-  settings.logRateHz = LOG_RATE_DEFAULT_HZ;
+  settings.logRateHz       = LOG_RATE_DEFAULT_HZ;
+  settings.autoRecord      = 0;
+  settings.autoStopMinutes = AUTO_STOP_DEFAULT_MIN;
   for (int e = 0; e < EVENT_COUNT; e++) settings.eventThreshold[e] = EVENT_LIMITS[e].fallback;
   settings.leanAlertDeg = LEAN_ALERT_LIMITS.fallback;
 }
@@ -67,6 +69,10 @@ void sanitize(Settings &settings, const char *defaultWifiName) {
 
   if (settings.logRateHz < LOG_RATE_MIN_HZ) settings.logRateHz = LOG_RATE_MIN_HZ;
   if (settings.logRateHz > LOG_RATE_MAX_HZ) settings.logRateHz = LOG_RATE_MAX_HZ;
+
+  settings.autoRecord = settings.autoRecord ? 1 : 0;
+  if (settings.autoStopMinutes < AUTO_STOP_MIN_MIN) settings.autoStopMinutes = AUTO_STOP_MIN_MIN;
+  if (settings.autoStopMinutes > AUTO_STOP_MAX_MIN) settings.autoStopMinutes = AUTO_STOP_MAX_MIN;
 
   for (int e = 0; e < EVENT_COUNT; e++)
     settings.eventThreshold[e] = clamped(settings.eventThreshold[e], EVENT_LIMITS[e]);

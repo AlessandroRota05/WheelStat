@@ -113,6 +113,7 @@
 // --- Standing messages ---
 #define TR_O_UPDATING         "UPDATING..."
 #define TR_O_POWER_SAVED      "SESSION SAVED"
+#define TR_O_HINT_HOLD_LOG    "HOLD LOG TO STOP"
 
 // ===========================================================================
 // Channels (website tables)
@@ -167,6 +168,7 @@
   "range:'Show',speed:'Speed (km/h)',lean:'Lean (°)',leanShort:'lean'," \
   "pitch:'Wheelie (+) / stoppie (-) (°)',g:'G-forces',glat:'lateral'," \
   "glon:'longitudinal'," \
+  "notListed:'more laps after these, not listed'," \
   "noFooter:'Recording cut short with no summary (power lost?): lap times are missing.'}"
 
 // --- Live page ---
@@ -258,6 +260,10 @@
 #define TR_W_SET_LOG_RATE          "Samples per second"
 #define TR_W_SET_LOG_HELP_1        "At this rate the free space is enough for about "
 #define TR_W_SET_LOG_HELP_2        " hours of recording."
+#define TR_W_SET_AUTO              "Automatic start and stop"
+#define TR_W_SET_AUTO_STOP         "Stop after, parked (min)"
+#define TR_W_SET_AUTO_HELP_1       "Starts by itself after a few seconds above "
+#define TR_W_SET_AUTO_HELP_2       " km/h; stops after these minutes parked or without GPS. The LOG key always works."
 #define TR_W_SET_EVENTS            "Events and alert"
 #define TR_W_SET_EVENTS_HELP       "Thresholds above which a manoeuvre is counted as an event."
 #define TR_W_SET_LEAN_ALERT        "Maximum lean"

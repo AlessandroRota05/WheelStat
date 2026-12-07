@@ -30,6 +30,21 @@ void printEscaped(Print &out, const char *text);
 // A track name as stored in a log, with the free-mode token localised.
 void printTrackName(Print &out, const char *name);
 
+// A button that changes something on the device: a small POST form, since
+// such actions are never plain links (see Web.cpp). `field`/`value` is the
+// one parameter it sends, or null; `confirmText`, if not null, is asked
+// first. The class "link" makes it look like the links around it.
+void postButton(Print &page, const char *action, const char *field, const char *value,
+                const char *cssClass, const char *label, const char *confirmText = nullptr);
+
+// Session start times. The device knows only UTC, which is what
+// printUtcText() writes ("2026-12-07 14:32 UTC"); printLocalTime() wraps it
+// in an element that printLocalTimeScript(), once at the end of the page,
+// rewrites in the phone's own time zone.
+void printUtcText(Print &page, uint32_t unixSeconds);
+void printLocalTime(Print &page, uint32_t unixSeconds);
+void printLocalTimeScript(Print &page);
+
 // 303 redirect: after an action the page reloads already up to date.
 void redirect(const char *location);
 

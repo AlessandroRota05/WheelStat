@@ -30,9 +30,33 @@ const char *name() { return card ? "microSD" : "LittleFS"; }
 
 fs::FS &sessions() { return card ? platform::card() : platform::flash(); }
 
-uint64_t totalBytes() { return card ? platform::cardTotalBytes() : platform::flashTotalBytes(); }
-uint64_t usedBytes()  { return card ? platform::cardUsedBytes() : platform::flashUsedBytes(); }
-uint64_t freeBytes()  { return totalBytes() - usedBytes(); }
+// Asking how full the storage is walks the whole filesystem (LittleFS) or
+// the allocation table (FAT): far too slow for the storage page, redrawn ten
+// times a second, and the loop would stop reading the IMU meanwhile. The
+// answer is kept for a few seconds, and dropped whenever files come or go.
+constexpr uint32_t STATS_MAX_AGE_MS = 5000;
+
+static uint64_t cachedTotal = 0;
+static uint64_t cachedUsed  = 0;
+static uint32_t statsTakenAt = 0;
+static bool     statsValid = false;
+
+static void refreshStats() {
+  if (statsValid && millis() - statsTakenAt < STATS_MAX_AGE_MS) return;
+  cachedTotal  = card ? platform::cardTotalBytes() : platform::flashTotalBytes();
+  cachedUsed   = card ? platform::cardUsedBytes() : platform::flashUsedBytes();
+  statsTakenAt = millis();
+  statsValid   = true;
+}
+
+uint64_t totalBytes() { refreshStats(); return cachedTotal; }
+uint64_t usedBytes()  { refreshStats(); return cachedUsed; }
+uint64_t freeBytes() {
+  refreshStats();
+  return cachedTotal > cachedUsed ? cachedTotal - cachedUsed : 0;
+}
+
+void invalidateStats() { statsValid = false; }
 
 bool readExact(const char *path, void *out, size_t size) {
   if (!mounted) return false;

@@ -350,4 +350,48 @@ v12.1 Raspberry Pi Pico W e Pico 2 W.
         solo la compilazione con l'Arduino IDE).
       Verificato: compilazione Pico W, Pico 2 W, ESP32 classico e C3.
       Nessun Pico e' mai stato collegato.
+
+v12.2 quattro difetti corretti e tre funzioni nuove. (!) segna cio' che si
+      comporta diversamente da prima.
+      - Con una microSD con piu' di 4 GB liberi la registrazione poteva
+        fermarsi dopo pochi secondi con "memoria piena": lo spazio libero
+        (64 bit) finiva troncato in un contatore a 32 bit. Ora e' limitato,
+        non troncato.
+      - La pagina Memoria dell'OLED chiedeva al filesystem quanto e' pieno
+        tre volte a fotogramma: su LittleFS vuol dire percorrerlo tutto,
+        trenta volte al secondo, e intanto l'IMU non veniva letta. Ora la
+        risposta resta valida 5 secondi, e si rinnova dopo ogni
+        registrazione e cancellazione.
+      - Dopo 50 giri il cronometro smetteva di contare: un giro migliore
+        dopo il cinquantesimo non era riconosciuto e il numero del giro
+        restava fermo. Ora i giri si contano tutti; l'elenco dei tempi nel
+        riepilogo resta di 50, con totale e giro migliore a parte.
+      - (!) Cancellare una sessione o un tracciato, azzerare i record,
+        scegliere un tracciato, creare o togliere intertempi: erano link,
+        ora sono moduli POST. Un link puo' essere riaperto senza che
+        nessuno lo prema (anteprime, schede riaperte). Azzerare i record
+        durante una registrazione ora e' rifiutato come le altre azioni.
+      - Data e ora delle sessioni, dal GPS: l'elenco del sito mostra
+        quando e' stata fatta una sessione (nel fuso del telefono: il
+        dispositivo conosce solo l'UTC), anche nella pagina Confronta e nei
+        Grafici. Riga START nel CSV, <time> su ogni punto del GPX. Se la
+        registrazione parte prima del fix l'ora d'inizio si ricava appena
+        arriva e va nel footer.
+      - Avvio e stop automatici (Impostazioni, spenti all'inizio): parte
+        dopo 5 s sopra i 20 km/h col fix, si ferma dopo i minuti scelti
+        da fermo o senza GPS. Fermata a mano in moto, non riparte finche'
+        la moto non si e' fermata. Logica in src/core/AutoRecord, coi suoi
+        test.
+      - (!) LOG ferma la registrazione solo tenendolo premuto 1,5 s; una
+        pressione breve lo ricorda sul display senza bloccare il ciclo.
+        L'avvio resta a una pressione.
+      - (!) Formato delle sessioni cambiato (WSL2): ora d'inizio in
+        intestazione e footer, numero di giri a 16 bit, tempo del giro
+        migliore. Le sessioni WSL1 non si leggono piu'. Impostazioni
+        cambiate (WSS2): ripartono dai valori iniziali, password del WiFi
+        compresa, che si rigenera e compare sull'OLED.
+      Verificato: 62 test sul PC; lo script della pagina Grafici su una
+      sessione sintetica nel nuovo formato; l'anteprima OLED compila. La
+      compilazione per le schede NON e' stata verificata (interrotta), e
+      su hardware resta da provare tutto.
 ```

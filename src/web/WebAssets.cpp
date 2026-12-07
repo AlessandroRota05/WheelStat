@@ -146,6 +146,13 @@ li.session .actions{display:flex;gap:18px;padding:8px 12px;border-top:1px solid 
 li.session .actions a{color:var(--dim)}
 li.session .actions a.danger{color:var(--danger)}
 
+/* The actions that change something are POST forms (see postButton): a
+   form that sits in the line like a link or a .btn would. */
+form.act{display:inline;margin:0}
+button.link{background:none;border:none;border-radius:0;padding:0;font:inherit;
+  color:var(--dim)}
+button.link.danger{color:var(--danger)}
+
 /* A line with something on the left and the actions on the right */
 .row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .gap{margin-top:8px}
@@ -176,6 +183,7 @@ form.stack{display:flex;flex-direction:column;gap:10px}
 .hint{font-size:12px;color:var(--dim)}
 .field{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px}
 .field input{width:130px;flex:none}
+.field input[type=checkbox]{width:24px;height:24px;padding:0;accent-color:var(--accent)}
 input[type=file]{width:100%;font-size:14px}
 
 /* Charts that are read by sliding a finger along them: the page must still

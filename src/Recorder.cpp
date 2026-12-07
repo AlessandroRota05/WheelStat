@@ -28,6 +28,11 @@ static uint8_t  rateHz = LOG_RATE_DEFAULT_HZ;
 static uint32_t startedAt = 0;
 static uint32_t lastDurationMs = 0;
 
+// Unix time of the first sample, 0 until the GPS has given the date. If it
+// arrives during the recording it goes in the footer only: putting it in
+// the header would mean rewriting the start of a file already on flash.
+static uint32_t startUtc = 0;
+
 static core::SessionSample pending[PENDING_SAMPLES];
 static int      pendingCount  = 0;
 static uint32_t samplesTaken  = 0;   // including the ones still in RAM
@@ -94,19 +99,21 @@ static core::SessionSample currentSample() {
 }
 
 static void writeFooter() {
-  // Static: 860 bytes are too many for the stack.
+  // Static: almost 900 bytes, too many for the stack.
   static core::SessionFooter footer;
   footer = core::SessionFooter{};
   footer.sampleCount = samplesStored;
   footer.durationMs  = lastDurationMs;
+  footer.startUtc    = startUtc;
 
   for (int c = 0; c < CHANNEL_COUNT; c++) footer.channelMax[c] = stats::sessionMax()[c];
   for (int e = 0; e < EVENT_COUNT; e++)   footer.eventCount[e] = stats::eventCount(e);
 
-  int lapCount = laps::lapCount();
-  footer.lapCount = (uint8_t)lapCount;
-  footer.bestLap  = (int8_t)laps::bestLapIndex();
-  for (int lap = 0; lap < lapCount; lap++) {
+  const int lapCount = laps::lapCount();
+  footer.lapCount  = (uint16_t)(lapCount > UINT16_MAX ? UINT16_MAX : lapCount);
+  footer.bestLap   = (int16_t)laps::bestLapIndex();
+  footer.bestLapMs = laps::bestLapMs();
+  for (int lap = 0; lap < laps::storedLaps(); lap++) {
     footer.lapMs[lap] = laps::lapTime(lap);
     for (int s = 0; s < laps::sectorCount(); s++)
       footer.sectorMs[lap][s] = laps::sectorTime(lap, s);
@@ -125,6 +132,7 @@ bool start() {
     return false;
   }
 
+  storage::invalidateStats();
   uint64_t freeBytes = storage::freeBytes();
   if (freeBytes < MIN_FREE_BYTES) {
     Serial.println(F("ERROR: storage almost full. Delete old logs from the website."));
@@ -150,6 +158,7 @@ bool start() {
   }
 
   rateHz = settings::logRateHz();
+  if (!gps::utcNow(startUtc)) startUtc = 0;
 
   core::SessionHeader header = {};
   header.magic       = core::SESSION_MAGIC;
@@ -158,6 +167,7 @@ bool start() {
   header.footerSize  = sizeof(core::SessionFooter);
   header.rateHz      = rateHz;
   header.sectorCount = (uint8_t)laps::sectorCount();
+  header.startUtc    = startUtc;
   strlcpy(header.track, tracks::hasActive() ? tracks::active().name : FREE_TRACK,
           sizeof(header.track));
   // Thresholds go in the file so the event counts stay readable when it is
@@ -174,7 +184,11 @@ bool start() {
 
   // Free space is measured once: asking the filesystem walks all of it,
   // too slow to repeat while recording. From here on the bytes are counted.
-  bytesLeft = freeBytes - LOG_RESERVE_BYTES;
+  // Clamped, not truncated: a microSD has more than the 4 GB a uint32_t
+  // holds, and the bits left over could be anything - even "full".
+  // Four GB is weeks of recording at the top rate.
+  const uint64_t budget = freeBytes - LOG_RESERVE_BYTES;
+  bytesLeft = budget > UINT32_MAX ? UINT32_MAX : (uint32_t)budget;
 
   recording     = true;
   writeFailed   = false;
@@ -202,6 +216,7 @@ void stop() {
   flush();
   writeFooter();
   logFile.close();
+  storage::invalidateStats();
 
   records::commitSession(stats::sessionMax(), lastDurationMs / 60000);
   tracks::commitBestLap();
@@ -209,6 +224,10 @@ void stop() {
 
 bool update() {
   if (!recording) return false;
+
+  // Started before the GPS had the date: work out when, as soon as it has.
+  uint32_t now;
+  if (startUtc == 0 && gps::utcNow(now)) startUtc = now - (millis() - startedAt) / 1000;
 
   // Sample i belongs at i/rate seconds: counting from the start, rather
   // than waiting an interval after the previous one, keeps the time axis

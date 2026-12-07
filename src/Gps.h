@@ -50,6 +50,11 @@ bool nextSample(core::GpsSample &out);
 // The clock the reports are stamped with (see core::GpsClock), right now.
 uint32_t clockMs();
 
+// The date and time now, as Unix time (UTC), from the receiver. False until
+// it has a fix and a plausible date: before that, the time a receiver sends
+// is a guess of its own.
+bool utcNow(uint32_t &unixSeconds);
+
 // Metres from the current position. The caller must have checked fix().valid.
 float distanceTo(double lat, double lon);
 

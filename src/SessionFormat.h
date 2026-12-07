@@ -16,6 +16,7 @@
     ...
 
     TRACK,<track name or "free">
+    START,2026-12-07T14:32:05Z              (UTC, from the GPS; empty if unknown)
     SUMMARY,<channels...>,Duration_s
     MAX,48.7,...,1384
     EVENTS,Wheelies>15,Stoppies>10,Leans>35,HardBrakes>0.7G,HardAccels>0.5G
@@ -23,9 +24,12 @@
 
     LAPS,Time_s[,Sector_1,Sector_2,...]
     Lap_1,94.20*[,31.10,30.05,33.05]        (* = session best)
+    ...                                     (the first MAX_LAPS laps)
+    LAP_COUNT,63                            (all of them)
+    BEST,Lap_57,92.10
 
-  A recording that lost power has no summary: its export stops after the
-  samples.
+  A recording that lost power has no summary: its export stops after TRACK
+  and START.
   ===========================================================================
 */
 
@@ -41,11 +45,14 @@ constexpr char LOG_EXTENSION[] = ".BIN";
 constexpr char LEGACY_LOG_PATTERN[] = "/LOG_%d.CSV";
 
 constexpr char ROW_TRACK[]   = "TRACK";
+constexpr char ROW_START[]   = "START";
 constexpr char ROW_SUMMARY[] = "SUMMARY";
 constexpr char ROW_MAX[]     = "MAX";
 constexpr char ROW_EVENTS[]  = "EVENTS";
 constexpr char ROW_TOTAL[]   = "TOTAL";
 constexpr char ROW_LAPS[]    = "LAPS";
+constexpr char ROW_LAP_COUNT[] = "LAP_COUNT";
+constexpr char ROW_BEST[]    = "BEST";
 constexpr char LAP_PREFIX[]  = "Lap_";
 
 // Track name written for a session recorded with no track selected.
