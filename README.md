@@ -2,11 +2,11 @@
 
 ![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
 ![Platform](https://img.shields.io/badge/platform-ESP32%20%7C%20Pico%20W-orange.svg)
-![Firmware](https://img.shields.io/badge/firmware-v12.2-green.svg)
+![Firmware](Media/badges/firmware.svg)
 
 **[🇮🇹 Italiano](#italiano) · [🇬🇧 English](#english)**
 
-<video src="https://github.com/user-attachments/assets/7b796619-36bd-4502-a876-5ac1e82d2781" controls width="100%">
+<video src="https://github.com/AlessandroRota05/WheelStat/raw/main/Media/video/presentazione.mp4" controls width="100%">
   Il tuo browser non supporta il tag video.
 </video>
 
