@@ -72,6 +72,8 @@ Everything that can be decided without touching a sensor lives in `src/core/`, i
 | `LapLogic` | Laps, sectors, best lap | `src/LapTimer` |
 | `Trace` | A lap trace that thins itself out; delta against the reference | LapLogic, `src/Tracks` |
 | `GpsClock` | Monotonic clock locked to GPS time | `src/Gps` |
+| `UtcTime` | GPS date and time as Unix time, and back; ISO format | `src/Gps`, website |
+| `AutoRecord` | When to start and stop the recording by itself | `src/App` |
 | `PeakFilter` | Pothole filter, maxima, events | `src/Stats` |
 | `SessionCodec` | Binary session format, CSV row | `src/Recorder`, `src/Sessions`, website |
 | `SettingsRules` | Defaults and limits of the settings | `src/Settings` |
@@ -120,14 +122,16 @@ The small files are structs written as they sit in RAM, with a **magic number** 
 ### A session
 
 ```
-SessionHeader   56 bytes   signature, sizes, rate, track name, thresholds
+SessionHeader   60 bytes   signature, sizes, rate, start time, track name, thresholds
 SessionSample   24 bytes   × N, at the log rate
-SessionFooter  860 bytes   maxima, events, laps and sectors
+SessionFooter  872 bytes   start time, maxima, events, laps and sectors
 ```
 
 - A sample is the **peak** of lean, pitch and G over its interval after the pothole filter, with its sign: the maximum of the samples equals the session maximum.
 - Samples wait in RAM and reach the flash every 5 seconds, with the file kept open.
 - A file **without a footer** is a recording that lost power: header and samples are fine, only the summary is missing.
+- **The start time** (Unix time, UTC) is in the header if the GPS already had it when the recording started; if it comes later it goes in the footer only, since putting it in the header would mean rewriting the start of a file already on flash. Readers look at the footer first. The phone applies the time zone.
+- The footer counts **every lap** and the best one can be any of them; the list of times stops at `MAX_LAPS` (50).
 - The CSV does not exist on the flash: the website produces it on download.
 - The Charts page decodes the same bytes in JavaScript (`src/web/WebSession.cpp`): change a struct and that must be updated too.
 

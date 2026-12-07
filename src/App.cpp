@@ -22,6 +22,7 @@
 #include "drivers/GpsModule.h"
 #include "drivers/Imu.h"
 #include "drivers/WeatherSensor.h"
+#include "core/AutoRecord.h"
 #include "i18n/Text.h"
 #include "ui/Oled.h"
 #include "web/Web.h"
@@ -200,26 +201,45 @@ static void handleOk() {
   }
 }
 
-static void toggleRecording() {
-  if (!recorder::isRecording()) {
-    recorder::start();
-    return;
-  }
+static core::AutoRecord autoRecorder;
+
+static void stopRecording() {
   // The records are updated BEFORE the summary is drawn, so the "new
   // record" asterisks are ready when the page appears.
   recorder::stop();
   oled::showSessionSummary();
 }
 
+// LOG starts a recording with a press but stops it only when HELD: a glove
+// brushing the key must not end a session halfway. A press during a
+// recording says so on the display; holding on stops it.
+static bool stopOnHold = false;  // the press now held began during a recording
+
+static void onLogPressed() {
+  stopOnHold = recorder::isRecording();
+  if (stopOnHold) oled::hint(TR_O_HINT_HOLD_LOG);
+  else recorder::start();
+}
+
+// Not on the press that has just started the recording: holding LOG a
+// little too long when starting would stop it again.
+static void onLogHeld() {
+  if (!stopOnHold || !recorder::isRecording()) return;
+  stopOnHold = false;
+  autoRecorder.onManualStop();
+  stopRecording();
+}
+
 static void handleButtons() {
   using buttons::Button;
 
   switch (buttons::poll()) {
-    case Button::None: return;
-    case Button::Up:   oled::changePage(-1); break;
-    case Button::Down: oled::changePage(+1); break;
-    case Button::Ok:   handleOk();           break;
-    case Button::Log:  toggleRecording();    break;
+    case Button::None:    return;
+    case Button::Up:      oled::changePage(-1); break;
+    case Button::Down:    oled::changePage(+1); break;
+    case Button::Ok:      handleOk();           break;
+    case Button::Log:     onLogPressed();       break;
+    case Button::LogHeld: onLogHeld();          break;
   }
 
   // Re-armed AFTER the action: holding the key during a page transition
@@ -237,6 +257,33 @@ static void onKeyOff() {
   recorder::stop();
   Serial.println(F("Power: recording closed before the power went."));
   oled::notice(TR_O_POWER_SAVED);
+}
+
+// Automatic start and stop from the GPS speed, if enabled in the settings
+// (see core::AutoRecord). The stop shows the summary like any other: the
+// bike has been parked for minutes by then.
+static void autoRecord() {
+  const gps::Fix &position = gps::fix();
+  core::AutoRecord::Input in;
+  in.enabled     = settings::autoRecord();
+  in.recording   = recorder::isRecording();
+  in.hasFix      = position.valid;
+  in.speedKmh    = position.speedKmh;
+  in.stopAfterMs = settings::autoStopMs();
+  in.nowMs       = millis();
+
+  switch (autoRecorder.update(in)) {
+    case core::AutoRecord::Action::Start:
+      Serial.println(F("Auto: riding off, starting the recording."));
+      recorder::start();
+      break;
+    case core::AutoRecord::Action::Stop:
+      Serial.println(F("Auto: parked, stopping the recording."));
+      stopRecording();
+      break;
+    case core::AutoRecord::Action::None:
+      break;
+  }
 }
 
 // ===========================================================================
@@ -304,6 +351,7 @@ void loop() {
   if (motion::update()) stats::sample();
   gps::update();
   tracks::onLapEvent(laps::update());  // uses the position just read
+  autoRecord();
 
   handleButtons();
   web::handleClient();

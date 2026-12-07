@@ -72,6 +72,8 @@ Tutto ciò che si può decidere senza toccare un sensore sta in `src/core/`, in 
 | `LapLogic` | Giri, settori, giro migliore | `src/LapTimer` |
 | `Trace` | Traccia di un giro che si dirada da sola; delta sul riferimento | LapLogic, `src/Tracks` |
 | `GpsClock` | Orologio monotono agganciato all'ora del GPS | `src/Gps` |
+| `UtcTime` | Data e ora del GPS come tempo Unix, e ritorno; formato ISO | `src/Gps`, sito |
+| `AutoRecord` | Quando avviare e fermare da sola la registrazione | `src/App` |
 | `PeakFilter` | Filtro anti-buca, massimi, eventi | `src/Stats` |
 | `SessionCodec` | Formato binario delle sessioni, riga CSV | `src/Recorder`, `src/Sessions`, sito |
 | `SettingsRules` | Valori iniziali e limiti delle impostazioni | `src/Settings` |
@@ -120,14 +122,16 @@ I file piccoli sono struct scritte così come stanno in RAM, con un **numero mag
 ### Una sessione
 
 ```
-SessionHeader   56 byte   firma, dimensioni, frequenza, nome del tracciato, soglie
+SessionHeader   60 byte   firma, dimensioni, frequenza, ora d'inizio, nome del tracciato, soglie
 SessionSample   24 byte   × N, alla frequenza di log
-SessionFooter  860 byte   massimi, eventi, giri e settori
+SessionFooter  872 byte   ora d'inizio, massimi, eventi, giri e settori
 ```
 
 - Un campione è il **picco** di piega, beccheggio e G nel suo intervallo dopo il filtro anti-buca, col segno: il massimo dei campioni coincide col massimo di sessione.
 - I campioni aspettano in RAM e vanno sulla flash ogni 5 secondi, a file aperto.
 - Un file **senza footer** è una registrazione che ha perso l'alimentazione: intestazione e campioni sono buoni, manca solo il riepilogo.
+- **L'ora d'inizio** (tempo Unix, UTC) è nell'intestazione se il GPS l'aveva già quando è partita la registrazione; se arriva dopo, va solo nel footer, perché metterla nell'intestazione vorrebbe dire riscrivere l'inizio di un file già sulla flash. Chi legge guarda prima il footer. Il fuso orario lo applica il telefono.
+- Il footer conta **tutti i giri** e il migliore può essere uno qualunque; l'elenco dei tempi si ferma a `MAX_LAPS` (50).
 - Il CSV non esiste sulla flash: lo produce il sito al download.
 - La pagina Grafici decodifica gli stessi byte in JavaScript (`src/web/WebSession.cpp`): cambiando una struct va aggiornata anche quella.
 

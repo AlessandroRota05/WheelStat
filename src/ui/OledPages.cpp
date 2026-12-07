@@ -558,6 +558,30 @@ static void drawWiFiQr() {
 // The QR page exists while the WiFi is on, on chips that can draw it.
 static bool qrPageAvailable() { return PLATFORM_HAS_QR && web::isActive(); }
 
+// A hint over the page, for a few redraws: unlike popup() it does not stop
+// the loop, so it can answer a key pressed while riding.
+static const char *hintText  = nullptr;
+static uint32_t    hintShown = 0;
+
+static void drawHint() {
+  if (hintText == nullptr) return;
+  if (millis() - hintShown >= HINT_MS) {
+    hintText = nullptr;
+    return;
+  }
+  const int MARGIN = 9, HEIGHT = 20, CENTER_Y = 36;
+  display.fillRoundRect(MARGIN, CENTER_Y - HEIGHT / 2, SCREEN_WIDTH - 2 * MARGIN, HEIGHT, 4,
+                        COLOR_OFF);
+  display.drawRoundRect(MARGIN, CENTER_Y - HEIGHT / 2, SCREEN_WIDTH - 2 * MARGIN, HEIGHT, 4,
+                        COLOR_ON);
+  printCentered(hintText, CENTER_Y - 4);
+}
+
+void hint(const char *text) {
+  hintText  = text;
+  hintShown = millis();
+}
+
 void composePage() {
   display.clearDisplay();
 
@@ -566,6 +590,7 @@ void composePage() {
 #if PLATFORM_HAS_QR
   if (page == Page::WiFiQr) {
     drawWiFiQr();
+    drawHint();
     return;
   }
 #endif
@@ -587,6 +612,7 @@ void composePage() {
   }
   // The QR page has no title to mark: the marker counts the other ten.
   pageMarker((int)page, PAGE_COUNT - 1);
+  drawHint();
 }
 
 Page currentPage() { return page; }

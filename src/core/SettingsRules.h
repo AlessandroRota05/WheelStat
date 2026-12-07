@@ -29,6 +29,8 @@ struct Settings {
   // access point is switched on.
   char     wifiPassword[WIFI_PASSWORD_MAX + 1];
   uint8_t  logRateHz;
+  uint8_t  autoRecord;       // 1: start and stop by itself (core::AutoRecord)
+  uint8_t  autoStopMinutes;  // standing still this long stops it
   float    eventThreshold[EVENT_COUNT];  // degrees, or G
   float    leanAlertDeg;                 // max lean on perfect tarmac
 };

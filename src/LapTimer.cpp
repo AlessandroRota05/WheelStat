@@ -45,17 +45,21 @@ uint32_t currentLapMs() {
 
 int lapCount() { return logic.lapCount(); }
 
+int storedLaps() { return logic.storedLaps(); }
+
 uint32_t lapTime(int lap) { return logic.lapMs(lap); }
+
+uint32_t sectorTime(int lap, int sector) { return logic.sectorMs(lap, sector); }
 
 int bestLapIndex() { return logic.bestLap(); }
 
-uint32_t bestLapMs() { return logic.bestLap() >= 0 ? logic.lapMs(logic.bestLap()) : 0; }
+uint32_t bestLapMs() { return logic.bestLapMs(); }
 
-uint32_t lastLapMs() { return logic.lapCount() > 0 ? logic.lapMs(logic.lapCount() - 1) : 0; }
+uint32_t lastLapMs() { return logic.lastLapMs(); }
+
+uint32_t lastSectorMs(int sector) { return logic.lastSectorMs(sector); }
 
 int sectorCount() { return logic.sectorCount(); }
-
-uint32_t sectorTime(int lap, int sector) { return logic.sectorMs(lap, sector); }
 
 uint32_t bestSectorMs(int sector) { return logic.bestSectorMs(sector); }
 

@@ -37,7 +37,8 @@ A cross is a real check, not a guess:
 - [ ] UP and DOWN change page, and the new page comes in from the right side.
 - [ ] The stretch under the title moves one slot with each page.
 - [ ] OK on page 0, with the box still and level, shows `CALIBRATION OK` and lean goes to 0.
-- [ ] LOG brings up a blinking dot top right with the time running; LOG again stops the recording and shows the three summary screens.
+- [ ] LOG brings up a blinking dot top right with the time running. A short press of LOG during the recording shows `HOLD LOG TO STOP` and stops nothing; holding it down for a second and a half stops the recording and shows the three summary screens.
+- [ ] Hold LOG when starting too: the recording starts and does not stop straight away.
 
 ### 5. Weather
 
@@ -64,11 +65,14 @@ Do it outdoors, or at least next to a window.
 - [ ] Record a couple of minutes moving the box, then stop.
 - [ ] The website's Sessions page lists the new file; Charts opens the path (if there was a fix) and the charts; sliding a finger along a chart, the box above shows the values.
 - [ ] Download the CSV and the GPX: the CSV opens in a spreadsheet, the GPX in Google Earth or similar.
+- [ ] With a fix, the session in the list has the right date and time in the phone's time zone; the CSV's `START` row is the same time in UTC, and the GPX points have their `<time>`.
+- [ ] Start a recording before the fix and let it run until the GPS locks: once stopped, it still has its date.
 - [ ] While recording, opening the charts, downloading or saving the settings answers that recording must be stopped first: that is on purpose.
 
 ### 9. Settings and update
 
 - [ ] Change the samples per second and save: the page says it is saved, and after a restart the value is still there.
+- [ ] Turn on automatic start and stop with 1 minute. Riding (or in a car, with the device on): after a few seconds above 20 km/h the recording dot appears; stopped, after a minute, the recording closes with its summary.
 - [ ] Update the firmware from the website with `WheelStat.ino.bin` (Arduino IDE: *Sketch → Export Compiled Binary*). The display shows `UPDATING...`, then the board restarts; sessions and settings are still there.
 - [ ] Try uploading a file that is not a firmware (for example a photo renamed `.bin`): it must be refused without restarting.
 

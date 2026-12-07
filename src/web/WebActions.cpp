@@ -14,6 +14,7 @@
 #include "../Tracks.h"
 #include "../Weather.h"
 #include "../core/Geo.h"
+#include "../core/UtcTime.h"
 #include "../i18n/Text.h"
 #include "WebInternal.h"
 
@@ -64,8 +65,7 @@ void handleData() {
   // session best of each.
   json.print(F("\"sec\":["));
   for (int s = 0; s < sectors; s++)
-    json.printf("%s%lu", s > 0 ? "," : "",
-                (unsigned long)(lapCount > 0 ? laps::sectorTime(lapCount - 1, s) : 0));
+    json.printf("%s%lu", s > 0 ? "," : "", (unsigned long)laps::lastSectorMs(s));
   json.print(F("],\"secBest\":["));
   for (int s = 0; s < sectors; s++)
     json.printf("%s%lu", s > 0 ? "," : "", (unsigned long)laps::bestSectorMs(s));
@@ -111,6 +111,10 @@ static bool openRequested(sessions::Opened &opened, char *path, size_t size) {
 // Samples are read a few at a time: the whole log never sits in RAM.
 constexpr int SAMPLES_PER_READ = 16;
 
+// Almost 900 bytes: too many for the stack, and one is enough for the
+// handlers of this file.
+static core::SessionFooter scratchFooter;
+
 template <typename Each>
 static void forEachSample(sessions::Opened &opened, Each each) {
   core::SessionSample samples[SAMPLES_PER_READ];
@@ -128,16 +132,29 @@ static void forEachSample(sessions::Opened &opened, Each each) {
   }
 }
 
-// The summary rows that follow the samples in the CSV export (see
-// src/SessionFormat.h).
+// The rows that follow the samples in the CSV export (see
+// src/SessionFormat.h). Track and start come from the header; the rest is
+// the summary, missing if the recording lost power.
 static void printCsvSummary(Print &csv, const core::SessionHeader &header,
-                            const core::SessionFooter &footer) {
+                            const core::SessionFooter *summary, uint32_t startUtc) {
   using namespace sessionFormat;
 
   csv.print('\n');
   csv.print(ROW_TRACK);
   csv.print(',');
   csv.println(header.track);
+
+  csv.print(ROW_START);
+  csv.print(',');
+  if (startUtc != 0) {
+    char iso[core::ISO_TIME_SIZE];
+    core::formatIsoUtc(startUtc, -1, iso, sizeof(iso));
+    csv.print(iso);
+  }
+  csv.println();
+
+  if (summary == nullptr) return;
+  const core::SessionFooter &footer = *summary;
 
   csv.print(ROW_SUMMARY);
   for (int c = 0; c < CHANNEL_COUNT; c++) {
@@ -178,8 +195,8 @@ static void printCsvSummary(Print &csv, const core::SessionHeader &header,
 
   // Lap times, only if at least one lap was completed. Sector columns
   // appear only when the course had checkpoints.
+  if (footer.lapCount == 0) return;
   int lapCount = footer.lapCount > MAX_LAPS ? MAX_LAPS : footer.lapCount;
-  if (lapCount == 0) return;
   int sectors = header.sectorCount > MAX_SECTORS ? MAX_SECTORS : header.sectorCount;
 
   csv.print('\n');
@@ -196,6 +213,12 @@ static void printCsvSummary(Print &csv, const core::SessionHeader &header,
       for (int s = 0; s < sectors; s++) csv.printf(",%.2f", footer.sectorMs[lap][s] / 1000.0);
     csv.println();
   }
+
+  // The list stops at MAX_LAPS, these two rows do not.
+  csv.printf("%s,%u\n", ROW_LAP_COUNT, (unsigned)footer.lapCount);
+  if (footer.bestLap >= 0)
+    csv.printf("%s,%s%d,%.2f\n", ROW_BEST, LAP_PREFIX, footer.bestLap + 1,
+               footer.bestLapMs / 1000.0);
 }
 
 // CSV export of a session. A log of the old text format is already a CSV:
@@ -237,9 +260,9 @@ void handleDownload() {
     csv.println(line);
   });
 
-  // Static: 860 bytes are too many for the stack.
-  static core::SessionFooter footer;
-  if (sessions::readFooter(opened, footer)) printCsvSummary(csv, opened.header, footer);
+  const core::SessionFooter *summary =
+    sessions::readFooter(opened, scratchFooter) ? &scratchFooter : nullptr;
+  printCsvSummary(csv, opened.header, summary, sessions::startTime(opened, summary));
   opened.file.close();
 }
 
@@ -259,26 +282,46 @@ void handleSessionData() {
 // session: it opens in Google Earth or any software that reads GPS tracks,
 // unlike the CSV which is a format of our own.
 //
-// No <time> in the points: the device has no clock synchronised to anything
-// real (no RTC, no NTP: the access point is offline), so a made-up
-// timestamp would mislead more than help. The file is valid all the same.
+// The points have their <time> when the GPS gave the date during the
+// session: sample i was taken i/rate seconds after the start. Without it
+// they have none - a made-up time would mislead more than help, and the
+// file is valid all the same.
 void handleGpx() {
   sessions::Opened opened;
   char path[32];
   if (!openRequested(opened, path, sizeof(path))) return;
 
+  // The start time may be in the footer only: read it before the samples.
+  const core::SessionFooter *summary =
+    sessions::readFooter(opened, scratchFooter) ? &scratchFooter : nullptr;
+  const uint32_t startUtc = sessions::startTime(opened, summary);
+  const uint8_t  rateHz   = opened.header.rateHz > 0 ? opened.header.rateHz : 1;
+  opened.file.seek(opened.header.headerSize);
+
+  char iso[core::ISO_TIME_SIZE];
   sendAttachmentHeader(path, ".gpx");
   PageWriter gpx(server, "application/gpx+xml");
   gpx.print(F("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
               "<gpx version=\"1.1\" creator=\"WheelStat\" "
-              "xmlns=\"http://www.topografix.com/GPX/1/1\">\n<trk><name>"));
+              "xmlns=\"http://www.topografix.com/GPX/1/1\">\n"));
+  if (startUtc != 0) {
+    core::formatIsoUtc(startUtc, -1, iso, sizeof(iso));
+    gpx.printf("<metadata><time>%s</time></metadata>\n", iso);
+  }
+  gpx.print(F("<trk><name>"));
   gpx.print(path + 1);
   gpx.print(F("</name><trkseg>\n"));
 
-  forEachSample(opened, [&](const core::SessionSample &sample, uint32_t) {
+  forEachSample(opened, [&](const core::SessionSample &sample, uint32_t index) {
     if ((sample.flags & core::SAMPLE_HAS_FIX) == 0) return;
-    gpx.printf("<trkpt lat=\"%.7f\" lon=\"%.7f\"></trkpt>\n",
+    gpx.printf("<trkpt lat=\"%.7f\" lon=\"%.7f\">",
                core::fromE7(sample.latE7), core::fromE7(sample.lonE7));
+    if (startUtc != 0) {
+      core::formatIsoUtc(startUtc + index / rateHz, (int)(index % rateHz * 1000 / rateHz),
+                         iso, sizeof(iso));
+      gpx.printf("<time>%s</time>", iso);
+    }
+    gpx.print(F("</trkpt>\n"));
   });
   opened.file.close();
 
@@ -292,6 +335,7 @@ void handleDelete() {
   if (!requestedLog(path, sizeof(path))) return;
 
   bool removed = storage::sessions().remove(path);
+  storage::invalidateStats();
   Serial.print(removed ? F("Deleted ") : F("ERROR deleting "));
   Serial.println(path);
 
@@ -303,8 +347,10 @@ void handleDelete() {
 // ===========================================================================
 
 // With a track active this resets ONLY that track's history, not every
-// saved track.
+// saved track. Not while recording: stopping would put the session's maxima
+// back into the records just reset.
 void handleRecordsReset() {
+  if (rejectWhileRecording()) return;
   records::reset();
   Serial.println(F("All-time records reset from the website."));
   redirect("/tracks");

@@ -48,14 +48,16 @@ bool nextTarget(double &lat, double &lon);
 
 bool     lapRunning();
 uint32_t currentLapMs();          // 0 if no lap is running
-int      lapCount();              // completed laps
-uint32_t lapTime(int lap);
-int      bestLapIndex();          // -1 if none
+int      lapCount();              // completed laps, all of them
+int      storedLaps();            // the first ones, up to MAX_LAPS, with their times:
+uint32_t lapTime(int lap);        //   lap < storedLaps()
+uint32_t sectorTime(int lap, int sector);
+int      bestLapIndex();          // -1 if none; may be past storedLaps()
 uint32_t bestLapMs();             // 0 if none
 uint32_t lastLapMs();             // 0 if none
+uint32_t lastSectorMs(int sector);  // of the last completed lap, 0 if none
 
 int      sectorCount();           // checkpoints + 1
-uint32_t sectorTime(int lap, int sector);
 uint32_t bestSectorMs(int sector);  // session best, 0 if none
 
 // Trace of the last completed lap (0 points before the first one).

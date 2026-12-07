@@ -67,10 +67,18 @@ bool readFooter(Opened &opened, core::SessionFooter &footer) {
   return opened.file.read((uint8_t *)&footer, sizeof(footer)) == sizeof(footer);
 }
 
+uint32_t startTime(const Opened &opened, const core::SessionFooter *footer) {
+  if (footer != nullptr && footer->startUtc != 0) return footer->startUtc;
+  return opened.header.startUtc;
+}
+
 void readInfo(const char *nameOrPath, Info &info) {
   info.found      = false;
   info.lapCount   = 0;
+  info.storedLaps = 0;
+  info.bestLapMs  = 0;
   info.durationMs = 0;
+  info.startUtc   = 0;
   strlcpy(info.track, FREE_TRACK, sizeof(info.track));
 
   char path[32];
@@ -80,13 +88,17 @@ void readInfo(const char *nameOrPath, Info &info) {
   if (!open(path, opened)) return;
   strlcpy(info.track, opened.header.track, sizeof(info.track));
 
-  // Static: 860 bytes are too many for the stack.
+  // Static: almost 900 bytes, too many for the stack.
   static core::SessionFooter footer;
-  if (readFooter(opened, footer)) {
+  const bool hasFooter = readFooter(opened, footer);
+  info.startUtc = startTime(opened, hasFooter ? &footer : nullptr);
+  if (hasFooter) {
     info.found      = true;
     info.durationMs = footer.durationMs;
-    info.lapCount   = footer.lapCount > MAX_LAPS ? MAX_LAPS : footer.lapCount;
-    for (int lap = 0; lap < info.lapCount; lap++) info.lapTimes[lap] = footer.lapMs[lap];
+    info.lapCount   = footer.lapCount;
+    info.bestLapMs  = footer.bestLapMs;
+    info.storedLaps = footer.lapCount > MAX_LAPS ? MAX_LAPS : footer.lapCount;
+    for (int lap = 0; lap < info.storedLaps; lap++) info.lapTimes[lap] = footer.lapMs[lap];
   }
   opened.file.close();
 }
@@ -110,6 +122,7 @@ int list(const Entry *&entries) {
       Entry &entry = listed[count++];
       strlcpy(entry.name, name, sizeof(entry.name));
       strlcpy(entry.track, info.track, sizeof(entry.track));
+      entry.startUtc = info.startUtc;
       entry.lapCount = info.lapCount;
     }
     file = root.openNextFile();

@@ -10,7 +10,8 @@
     SessionFooter                       once, when the recording stops
 
   A file with no footer is a recording that lost power: header and samples
-  are still good, only the summary is missing.
+  are still good, only the summary is missing (and the start time, if the
+  GPS had none at the start).
 
   Everything is little-endian with natural alignment and no padding inside
   the structs (the static_asserts below hold the sizes still). The session
@@ -36,11 +37,15 @@
 
 namespace core {
 
-constexpr uint32_t SESSION_MAGIC        = 0x314C5357;  // "WSL1" as bytes on flash
-constexpr uint32_t SESSION_FOOTER_MAGIC = 0x31465357;  // "WSF1"
+constexpr uint32_t SESSION_MAGIC        = 0x324C5357;  // "WSL2" as bytes on flash
+constexpr uint32_t SESSION_FOOTER_MAGIC = 0x32465357;  // "WSF2"
 
 constexpr size_t TRACK_NAME_SIZE = 24;
 
+// startUtc: seconds since 1970-01-01 UTC (Unix time) of the first sample,
+// from the GPS; 0 when it is not known. The header has it only if the GPS
+// already had the time when the recording started; the footer also when it
+// came later, so a reader looks there first.
 struct SessionHeader {
   uint32_t magic;
   uint16_t headerSize;   // the three sizes let a reader skip what it does
@@ -48,6 +53,7 @@ struct SessionHeader {
   uint16_t footerSize;
   uint8_t  rateHz;
   uint8_t  sectorCount;
+  uint32_t startUtc;
   char     track[TRACK_NAME_SIZE];
   float    eventThreshold[EVENT_COUNT];  // in force during the session
 };
@@ -69,20 +75,25 @@ struct SessionSample {
   uint8_t  reserved;
 };
 
+// Every lap completed is counted, and the best one can be any of them; the
+// list of times stops at MAX_LAPS. The lap times start on a 4-byte boundary,
+// after up to 2 bytes of padding (the script of the website knows).
 struct SessionFooter {
   uint32_t magic;
   uint32_t sampleCount;
   uint32_t durationMs;
+  uint32_t startUtc;   // see the header
+  uint32_t bestLapMs;  // 0 = none
   float    channelMax[CHANNEL_COUNT];
   uint16_t eventCount[EVENT_COUNT];
-  uint8_t  lapCount;
-  int8_t   bestLap;    // -1 = none
+  uint16_t lapCount;   // all of them; the times below are of the first MAX_LAPS
+  int16_t  bestLap;    // -1 = none
   uint32_t lapMs[MAX_LAPS];
   uint32_t sectorMs[MAX_LAPS][MAX_SECTORS];
 };
 
 static_assert(sizeof(SessionSample) == 24, "SessionSample layout changed");
-static_assert(sizeof(SessionHeader) == 36 + 4 * EVENT_COUNT, "SessionHeader has padding");
+static_assert(sizeof(SessionHeader) == 40 + 4 * EVENT_COUNT, "SessionHeader has padding");
 
 // What one sample is made from, in engineering units. Lean, pitch and the
 // two G are the peaks of the pothole filter over the sample interval, with

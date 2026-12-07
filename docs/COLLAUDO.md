@@ -37,7 +37,8 @@ Una croce è un controllo vero, non un'ipotesi:
 - [ ] SU e GIÙ cambiano pagina, e la pagina nuova entra dal lato giusto.
 - [ ] Il tratto sotto il titolo si sposta di una casella a ogni pagina.
 - [ ] OK sulla pagina 0, con la scatola ferma e in piano, mostra `CALIBRAZIONE OK` e la piega va a 0.
-- [ ] LOG fa comparire in alto a destra un pallino lampeggiante col tempo che scorre; LOG di nuovo ferma la registrazione e mostra le tre schermate di riepilogo.
+- [ ] LOG fa comparire in alto a destra un pallino lampeggiante col tempo che scorre. Una pressione breve di LOG durante la registrazione mostra `TIENI PREMUTO LOG` e non ferma niente; tenendolo premuto un secondo e mezzo la registrazione si ferma e compaiono le tre schermate di riepilogo.
+- [ ] Tieni premuto LOG anche quando avvii: la registrazione parte e non si ferma subito.
 
 ### 5. Meteo
 
@@ -64,11 +65,14 @@ Va fatto all'aperto, o almeno accanto a una finestra.
 - [ ] Registra un paio di minuti muovendo la scatola, poi ferma.
 - [ ] La pagina Sessioni del sito mostra il file nuovo; Grafici apre il percorso (se c'era il fix) e i grafici; scorrendo un grafico col dito il riquadro sopra mostra i valori.
 - [ ] Scarica il CSV e il GPX: il CSV si apre in un foglio di calcolo, il GPX in Google Earth o simili.
+- [ ] Con il fix, la sessione nell'elenco ha data e ora giuste nel fuso del telefono; la riga `START` del CSV è la stessa ora in UTC, e i punti del GPX hanno il loro `<time>`.
+- [ ] Avvia una registrazione prima del fix e lasciala andare finché il GPS aggancia: dopo averla fermata, ha comunque la sua data.
 - [ ] Durante una registrazione, aprire i grafici, scaricare o salvare le impostazioni risponde che bisogna prima fermarla: è voluto.
 
 ### 9. Impostazioni e aggiornamento
 
 - [ ] Cambia i campioni al secondo e salva: la pagina dice che è salvato, e dopo un riavvio il valore resta.
+- [ ] Attiva l'avvio e stop automatici con 1 minuto. In moto (o in auto, col dispositivo acceso): dopo qualche secondo sopra i 20 km/h compare il pallino della registrazione; da fermo, dopo un minuto, la registrazione si chiude col riepilogo.
 - [ ] Aggiorna il firmware dal sito con `WheelStat.ino.bin` (Arduino IDE: *Sketch → Esporta sketch compilato*). Il display mostra `AGGIORNAMENTO...`, poi la scheda si riavvia; sessioni e impostazioni ci sono ancora.
 - [ ] Prova a caricare un file che non è un firmware (per esempio una foto rinominata `.bin`): deve essere rifiutato senza riavviare.
 

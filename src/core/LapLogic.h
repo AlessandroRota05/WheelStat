@@ -64,11 +64,19 @@ class LapLogic {
   bool     running() const    { return running_; }
   uint32_t lapStartMs() const { return lapStart_; }  // on the reports' clock
 
+  // Every lap completed is counted and can be the best or the last one;
+  // only the times of the first MAX_LAPS are kept one by one (storedLaps()),
+  // for the session summary.
   int      lapCount() const          { return lapCount_; }
-  uint32_t lapMs(int lap) const      { return lapMs_[lap]; }
-  int      bestLap() const           { return bestLap_; }  // -1 if none
-  int      sectorCount() const       { return course_.checkpointCount + 1; }
+  int      storedLaps() const        { return lapCount_ < MAX_LAPS ? lapCount_ : MAX_LAPS; }
+  uint32_t lapMs(int lap) const      { return lapMs_[lap]; }  // lap < storedLaps()
   uint32_t sectorMs(int lap, int sector) const { return sectorMs_[lap][sector]; }
+
+  int      bestLap() const           { return bestLap_; }  // -1 if none
+  uint32_t bestLapMs() const         { return bestLapMs_; }
+  uint32_t lastLapMs() const         { return lastLapMs_; }
+  uint32_t lastSectorMs(int sector) const      { return lastSectorMs_[sector]; }
+  int      sectorCount() const       { return course_.checkpointCount + 1; }
   uint32_t bestSectorMs(int sector) const      { return bestSectorMs_[sector]; }
 
   // Trace of the last completed lap (empty before the first one).
@@ -94,7 +102,11 @@ class LapLogic {
   uint32_t lapMs_[MAX_LAPS] = {};
   // [lap][sector], indexed like lapMs_ so a lap and its sectors line up.
   uint32_t sectorMs_[MAX_LAPS][MAX_SECTORS] = {};
+  uint32_t openSectorMs_[MAX_SECTORS] = {};  // of the lap in progress
+  uint32_t lastSectorMs_[MAX_SECTORS] = {};  // of the last completed lap
   uint32_t bestSectorMs_[MAX_SECTORS] = {};
+  uint32_t lastLapMs_ = 0;
+  uint32_t bestLapMs_ = 0;
   int      lapCount_ = 0;
   int      bestLap_  = -1;
 

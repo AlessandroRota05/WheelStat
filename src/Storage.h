@@ -35,10 +35,13 @@ fs::FS &sessions();
 bool onCard();
 const char *name();
 
-// Of the sessions' storage. 64 bits: a microSD is larger than 4 GB.
+// Of the sessions' storage. 64 bits: a microSD is larger than 4 GB. Measured
+// at most every few seconds (see Storage.cpp): call invalidateStats() after
+// creating or deleting a file, so the next figures are fresh.
 uint64_t totalBytes();
 uint64_t usedBytes();
 uint64_t freeBytes();
+void invalidateStats();
 
 bool readExact(const char *path, void *out, size_t size);
 bool writeAll(const char *path, const void *data, size_t size);
