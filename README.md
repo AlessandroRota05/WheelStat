@@ -6,9 +6,7 @@
 
 **[🇮🇹 Italiano](#italiano) · [🇬🇧 English](#english)**
 
-<video src="https://github.com/AlessandroRota05/WheelStat/raw/main/Media/video/presentazione.mp4" controls width="100%">
-  Il tuo browser non supporta il tag video.
-</video>
+[![WheelStat — video di presentazione](Media/video/presentazione.jpg)](Media/video/presentazione.mp4)
 
 ---
 
